@@ -2,7 +2,16 @@
 
 'use client';
 
-import { Clover, Film, Home, Menu, Search, Star, Tv } from 'lucide-react';
+import {
+  Clover,
+  Film,
+  Home,
+  Menu,
+  MoonStar,
+  Search,
+  Star,
+  Tv,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -34,7 +43,8 @@ const Logo = () => {
       href='/'
       className='flex items-center justify-center h-16 select-none hover:opacity-80 transition-opacity duration-200'
     >
-      <span className='text-2xl font-bold text-green-600 tracking-tight'>
+      <MoonStar className='mr-2 text-teal-600 dark:text-teal-300' />
+      <span className='text-xl font-bold text-teal-800 dark:text-teal-200 tracking-tight'>
         {siteName}
       </span>
     </Link>
@@ -162,7 +172,7 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
       <div className='hidden md:flex'>
         <aside
           data-sidebar
-          className={`fixed top-0 left-0 h-screen bg-white/40 backdrop-blur-xl transition-all duration-300 border-r border-gray-200/50 z-10 shadow-lg dark:bg-gray-900/70 dark:border-gray-700/50 ${
+          className={`fixed top-0 left-0 h-screen bg-white/90 backdrop-blur-xl transition-all duration-300 border-r border-gray-200/50 z-10 dark:bg-slate-900/80 dark:border-gray-700/50 ${
             isCollapsed ? 'w-16' : 'w-64'
           }`}
           style={{
@@ -198,12 +208,12 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
                 href='/'
                 onClick={() => setActive('/')}
                 data-active={active === '/'}
-                className={`group flex items-center rounded-lg px-2 py-2 pl-4 text-gray-700 hover:bg-gray-100/30 hover:text-green-600 data-[active=true]:bg-green-500/20 data-[active=true]:text-green-700 font-medium transition-colors duration-200 min-h-[40px] dark:text-gray-300 dark:hover:text-green-400 dark:data-[active=true]:bg-green-500/10 dark:data-[active=true]:text-green-400 ${
+                className={`group flex items-center rounded-xl px-2 py-3 pl-4 text-gray-700 hover:bg-gray-100/30 hover:text-teal-600 data-[active=true]:bg-teal-500/20 data-[active=true]:text-teal-700 font-medium transition-colors duration-200 min-h-[40px] dark:text-gray-300 dark:hover:text-teal-400 dark:data-[active=true]:bg-teal-500/10 dark:data-[active=true]:text-teal-400 ${
                   isCollapsed ? 'w-full max-w-none mx-0' : 'mx-0'
                 } gap-3 justify-start`}
               >
                 <div className='w-4 h-4 flex items-center justify-center'>
-                  <Home className='h-4 w-4 text-gray-500 group-hover:text-green-600 data-[active=true]:text-green-700 dark:text-gray-400 dark:group-hover:text-green-400 dark:data-[active=true]:text-green-400' />
+                  <Home className='h-4 w-4 text-gray-500 group-hover:text-teal-600 data-[active=true]:text-teal-700 dark:text-gray-400 dark:group-hover:text-teal-400 dark:data-[active=true]:text-teal-400' />
                 </div>
                 {!isCollapsed && (
                   <span className='whitespace-nowrap transition-opacity duration-200 opacity-100'>
@@ -219,12 +229,12 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
                   setActive('/search');
                 }}
                 data-active={active === '/search'}
-                className={`group flex items-center rounded-lg px-2 py-2 pl-4 text-gray-700 hover:bg-gray-100/30 hover:text-green-600 data-[active=true]:bg-green-500/20 data-[active=true]:text-green-700 font-medium transition-colors duration-200 min-h-[40px] dark:text-gray-300 dark:hover:text-green-400 dark:data-[active=true]:bg-green-500/10 dark:data-[active=true]:text-green-400 ${
+                className={`group flex items-center rounded-xl px-2 py-3 pl-4 text-gray-700 hover:bg-gray-100/30 hover:text-teal-600 data-[active=true]:bg-teal-500/20 data-[active=true]:text-teal-700 font-medium transition-colors duration-200 min-h-[40px] dark:text-gray-300 dark:hover:text-teal-400 dark:data-[active=true]:bg-teal-500/10 dark:data-[active=true]:text-teal-400 ${
                   isCollapsed ? 'w-full max-w-none mx-0' : 'mx-0'
                 } gap-3 justify-start`}
               >
                 <div className='w-4 h-4 flex items-center justify-center'>
-                  <Search className='h-4 w-4 text-gray-500 group-hover:text-green-600 data-[active=true]:text-green-700 dark:text-gray-400 dark:group-hover:text-green-400 dark:data-[active=true]:text-green-400' />
+                  <Search className='h-4 w-4 text-gray-500 group-hover:text-teal-600 data-[active=true]:text-teal-700 dark:text-gray-400 dark:group-hover:text-teal-400 dark:data-[active=true]:text-teal-400' />
                 </div>
                 {!isCollapsed && (
                   <span className='whitespace-nowrap transition-opacity duration-200 opacity-100'>
@@ -256,12 +266,12 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
                       href={item.href}
                       onClick={() => setActive(item.href)}
                       data-active={isActive}
-                      className={`group flex items-center rounded-lg px-2 py-2 pl-4 text-sm text-gray-700 hover:bg-gray-100/30 hover:text-green-600 data-[active=true]:bg-green-500/20 data-[active=true]:text-green-700 transition-colors duration-200 min-h-[40px] dark:text-gray-300 dark:hover:text-green-400 dark:data-[active=true]:bg-green-500/10 dark:data-[active=true]:text-green-400 ${
+                      className={`group flex items-center rounded-xl px-2 py-3 pl-4 text-sm text-gray-700 hover:bg-gray-100/30 hover:text-teal-600 data-[active=true]:bg-teal-500/20 data-[active=true]:text-teal-700 transition-colors duration-200 min-h-[40px] dark:text-gray-300 dark:hover:text-teal-400 dark:data-[active=true]:bg-teal-500/10 dark:data-[active=true]:text-teal-400 ${
                         isCollapsed ? 'w-full max-w-none mx-0' : 'mx-0'
                       } gap-3 justify-start`}
                     >
                       <div className='w-4 h-4 flex items-center justify-center'>
-                        <Icon className='h-4 w-4 text-gray-500 group-hover:text-green-600 data-[active=true]:text-green-700 dark:text-gray-400 dark:group-hover:text-green-400 dark:data-[active=true]:text-green-400' />
+                        <Icon className='h-4 w-4 text-gray-500 group-hover:text-teal-600 data-[active=true]:text-teal-700 dark:text-gray-400 dark:group-hover:text-teal-400 dark:data-[active=true]:text-teal-400' />
                       </div>
                       {!isCollapsed && (
                         <span className='whitespace-nowrap transition-opacity duration-200 opacity-100'>

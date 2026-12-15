@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, no-console, @typescript-eslint/no-non-null-assertion */
 
-import { getStorage } from '@/lib/db';
+import { db, getStorage } from '@/lib/db';
 
 import { AdminConfig } from './admin.types';
 import runtimeConfig from './runtime';
@@ -299,7 +299,7 @@ export async function getConfig(): Promise<AdminConfig> {
     adminConfig.SiteConfig.Announcement =
       process.env.ANNOUNCEMENT ||
       '本网站仅提供影视信息搜索服务，所有内容均来自第三方网站。本站不存储任何视频资源，不对任何内容的准确性、合法性、完整性负责。';
-    adminConfig.UserConfig.AllowRegister =
+    adminConfig.UserConfig.AllowRegister ??=
       process.env.NEXT_PUBLIC_ENABLE_REGISTER === 'true';
     adminConfig.SiteConfig.ImageProxy =
       process.env.NEXT_PUBLIC_IMAGE_PROXY || '';
@@ -491,4 +491,13 @@ export async function getAvailableApiSites(): Promise<ApiSite[]> {
     api: s.api,
     detail: s.detail,
   }));
+}
+
+// 注册只写账号表，管理页按需合并，避免并发注册丢失用户或覆盖其他设置。
+export async function includeRegisteredUsers(config: AdminConfig) {
+  const known = new Set(config.UserConfig.Users.map((user) => user.username));
+  for (const username of await db.getAllUsers()) {
+    if (!known.has(username))
+      config.UserConfig.Users.push({ username, role: 'user' });
+  }
 }

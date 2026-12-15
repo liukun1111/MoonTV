@@ -3,6 +3,7 @@
 import { createClient, RedisClientType } from 'redis';
 
 import { AdminConfig } from './admin.types';
+import { credentialVersion, DuplicateUser, hashPassword } from './password';
 import { Favorite, IStorage, PlayRecord, SkipConfig } from './types';
 
 // 搜索历史最大条数
@@ -168,17 +169,23 @@ export class RedisStorage implements IStorage {
   }
 
   async registerUser(userName: string, password: string): Promise<void> {
-    // 简单存储明文密码，生产环境应加密
-    await withRetry(() => this.client.set(this.userPwdKey(userName), password));
+    const hash = await hashPassword(password);
+    const created = await this.client.set(this.userPwdKey(userName), hash, {
+      NX: true,
+    });
+    if (!created) throw new DuplicateUser();
   }
 
-  async verifyUser(userName: string, password: string): Promise<boolean> {
+  async getUserVersion(
+    userName: string,
+    password?: string
+  ): Promise<string | null> {
     const stored = await withRetry(() =>
       this.client.get(this.userPwdKey(userName))
     );
-    if (stored === null) return false;
-    // 确保比较时都是字符串类型
-    return ensureString(stored) === password;
+    return stored === null
+      ? null
+      : credentialVersion(ensureString(stored), password);
   }
 
   // 检查用户是否存在
@@ -192,10 +199,8 @@ export class RedisStorage implements IStorage {
 
   // 修改用户密码
   async changePassword(userName: string, newPassword: string): Promise<void> {
-    // 简单存储明文密码，生产环境应加密
-    await withRetry(() =>
-      this.client.set(this.userPwdKey(userName), newPassword)
-    );
+    const hash = await hashPassword(newPassword);
+    await withRetry(() => this.client.set(this.userPwdKey(userName), hash));
   }
 
   // 删除用户及其所有数据

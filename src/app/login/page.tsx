@@ -2,8 +2,15 @@
 
 'use client';
 
-import { AlertCircle, CheckCircle } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle,
+  Eye,
+  EyeOff,
+  MoonStar,
+} from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 
 import { checkForUpdates, CURRENT_VERSION, UpdateStatus } from '@/lib/version';
@@ -67,172 +74,207 @@ function VersionDisplay() {
   );
 }
 
+type Settings = { StorageType: string; AllowRegister: boolean };
+const inputClass =
+  'mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-base font-normal dark:bg-slate-800 dark:border-slate-700';
+
 function LoginPageClient() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [password, setPassword] = useState('');
-  const [username, setUsername] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [shouldAskUsername, setShouldAskUsername] = useState(false);
-  const [enableRegister, setEnableRegister] = useState(false);
+  const search = useSearchParams();
   const { siteName } = useSite();
-
-  // 在客户端挂载后设置配置
+  const [settings, setSettings] = useState<Settings>();
+  const [register, setRegister] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const cloud = settings && settings.StorageType !== 'localstorage';
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const storageType = (window as any).RUNTIME_CONFIG?.STORAGE_TYPE;
-      setShouldAskUsername(storageType && storageType !== 'localstorage');
-      setEnableRegister(
-        Boolean((window as any).RUNTIME_CONFIG?.ENABLE_REGISTER)
-      );
-    }
-  }, []);
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setError(null);
-
-    if (!password || (shouldAskUsername && !username)) return;
-
-    try {
-      setLoading(true);
-      const res = await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          password,
-          ...(shouldAskUsername ? { username } : {}),
-        }),
+    const controller = new AbortController();
+    fetch('/api/server-config', {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error();
+        const data: Settings = await res.json();
+        setSettings(data);
+        setRegister(data.AllowRegister && search.get('mode') === 'register');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setError('站点配置加载失败，请刷新重试');
       });
+    return () => controller.abort();
+  }, [search]);
 
-      if (res.ok) {
-        const redirect = searchParams.get('redirect') || '/';
-        router.replace(redirect);
-      } else if (res.status === 401) {
-        setError('密码错误');
-      } else {
-        const data = await res.json().catch(() => ({}));
-        setError(data.error ?? '服务器错误');
-      }
-    } catch (error) {
-      setError('网络错误，请稍后重试');
-    } finally {
-      setLoading(false);
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!settings || busy) return;
+    const data = new FormData(e.currentTarget);
+    const username = data.get('username');
+    const password = data.get('password');
+    if (register && password !== data.get('confirm')) {
+      setError('两次输入的密码不一致');
+      return;
     }
-  };
-
-  // 处理注册逻辑
-  const handleRegister = async () => {
-    setError(null);
-    if (!password || !username) return;
-
+    setBusy(true);
+    setError('');
     try {
-      setLoading(true);
-      const res = await fetch('/api/register', {
+      const res = await fetch(register ? '/api/register' : '/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password }),
       });
-
-      if (res.ok) {
-        const redirect = searchParams.get('redirect') || '/';
-        router.replace(redirect);
-      } else {
-        const data = await res.json().catch(() => ({}));
-        setError(data.error ?? '服务器错误');
+      if (!res.ok) {
+        setError((await res.json()).error || '请求失败，请重试');
+        return;
       }
-    } catch (error) {
-      setError('网络错误，请稍后重试');
+      const target = new URL(
+        search.get('redirect') || '/',
+        window.location.origin
+      );
+      window.location.replace(
+        target.origin === window.location.origin &&
+          target.protocol === window.location.protocol
+          ? target.href
+          : '/'
+      );
+    } catch {
+      setError('连接失败，请稍后重试');
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
-  };
-
+  }
   return (
-    <div className='relative min-h-screen flex items-center justify-center px-4 overflow-hidden'>
-      <div className='absolute top-4 right-4'>
+    <main className='relative flex min-h-screen items-center justify-center px-4 py-16'>
+      <div className='absolute top-3 right-4'>
         <ThemeToggle />
       </div>
-      <div className='relative z-10 w-full max-w-md rounded-3xl bg-gradient-to-b from-white/90 via-white/70 to-white/40 dark:from-zinc-900/90 dark:via-zinc-900/70 dark:to-zinc-900/40 backdrop-blur-xl shadow-2xl p-10 dark:border dark:border-zinc-800'>
-        <h1 className='text-green-600 tracking-tight text-center text-3xl font-extrabold mb-8 bg-clip-text drop-shadow-sm'>
-          {siteName}
-        </h1>
-        <form onSubmit={handleSubmit} className='space-y-8'>
-          {shouldAskUsername && (
-            <div>
-              <label htmlFor='username' className='sr-only'>
-                用户名
-              </label>
-              <input
-                id='username'
-                type='text'
-                autoComplete='username'
-                className='block w-full rounded-lg border-0 py-3 px-4 text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-white/60 dark:ring-white/20 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:ring-2 focus:ring-green-500 focus:outline-none sm:text-base bg-white/60 dark:bg-zinc-800/60 backdrop-blur'
-                placeholder='输入用户名'
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-              />
-            </div>
-          )}
-
-          <div>
-            <label htmlFor='password' className='sr-only'>
-              密码
-            </label>
-            <input
-              id='password'
-              type='password'
-              autoComplete='current-password'
-              className='block w-full rounded-lg border-0 py-3 px-4 text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-white/60 dark:ring-white/20 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:ring-2 focus:ring-green-500 focus:outline-none sm:text-base bg-white/60 dark:bg-zinc-800/60 backdrop-blur'
-              placeholder='输入访问密码'
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+      <div className='grid w-full max-w-[940px] overflow-hidden rounded-3xl bg-white shadow-2xl shadow-slate-900/10 dark:bg-slate-900 md:grid-cols-2'>
+        <div
+          className='relative flex min-h-[155px] flex-col justify-between bg-[#092633] p-7 text-white md:min-h-[550px] md:p-10'
+          style={{
+            backgroundImage:
+              "linear-gradient(0deg,#061e2f 0%,transparent 48%), url('/moon-bay.svg')",
+            backgroundSize: 'cover',
+            backgroundPosition: '82% center',
+          }}
+        >
+          <div className='flex items-center gap-2 text-xl font-semibold tracking-tight'>
+            <MoonStar className='text-teal-200' />
+            {siteName}
           </div>
-
-          {error && (
-            <p className='text-sm text-red-600 dark:text-red-400'>{error}</p>
-          )}
-
-          {/* 登录 / 注册按钮 */}
-          {shouldAskUsername && enableRegister ? (
-            <div className='flex gap-4'>
+          <div className='hidden md:block'>
+            <p className='mb-3 text-3xl font-bold'>
+              {cloud ? '换个屏幕，接着看。' : '今晚，看点什么？'}
+            </p>
+            <p className='text-sm text-teal-50'>
+              {cloud
+                ? '收藏和观看进度，随账号同步到每台设备。'
+                : '收藏和观看记录保存在当前浏览器。'}
+            </p>
+          </div>
+        </div>
+        <div className='flex flex-col justify-center p-7 sm:p-12'>
+          <h1 className='text-3xl font-bold'>
+            {register ? '创建账号' : '欢迎回来'}
+          </h1>
+          <p className='mt-3 mb-7 text-sm text-slate-500 dark:text-slate-400'>
+            {!settings
+              ? '正在读取站点设置…'
+              : register
+              ? '使用新账号保存你的私人片单。'
+              : cloud
+              ? '登录后即可同步你的片单与进度。'
+              : '请输入站点访问密码。'}
+          </p>
+          <form
+            onSubmit={submit}
+            className='space-y-5 text-sm font-medium'
+            key={String(register)}
+          >
+            {cloud && (
+              <label className='block'>
+                用户名
+                <input
+                  name='username'
+                  className={inputClass}
+                  required
+                  autoComplete='username'
+                  maxLength={register ? 32 : undefined}
+                  placeholder={
+                    register
+                      ? '2–32 位文字、数字、下划线或短横线'
+                      : '输入用户名'
+                  }
+                />
+              </label>
+            )}
+            <div className='relative'>
+              <label className='block'>
+                密码
+                <input
+                  className={inputClass + ' pr-12'}
+                  name='password'
+                  type={visible ? 'text' : 'password'}
+                  required
+                  minLength={register ? 8 : undefined}
+                  maxLength={register ? 128 : undefined}
+                  placeholder={register ? '至少 8 位' : '输入密码'}
+                  autoComplete={register ? 'new-password' : 'current-password'}
+                />
+              </label>
               <button
                 type='button'
-                onClick={handleRegister}
-                disabled={!password || !username || loading}
-                className='flex-1 inline-flex justify-center rounded-lg bg-blue-600 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50'
+                className='absolute right-3 bottom-4 text-slate-500'
+                aria-label={visible ? '隐藏密码' : '显示密码'}
+                onClick={() => setVisible(!visible)}
               >
-                {loading ? '注册中...' : '注册'}
-              </button>
-              <button
-                type='submit'
-                disabled={
-                  !password || loading || (shouldAskUsername && !username)
-                }
-                className='flex-1 inline-flex justify-center rounded-lg bg-green-600 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:from-green-600 hover:to-blue-600 disabled:cursor-not-allowed disabled:opacity-50'
-              >
-                {loading ? '登录中...' : '登录'}
+                {visible ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
-          ) : (
+            {register && (
+              <label className='block'>
+                确认密码
+                <input
+                  className={inputClass}
+                  name='confirm'
+                  type='password'
+                  required
+                  autoComplete='new-password'
+                  placeholder='再输入一次密码'
+                />
+              </label>
+            )}
+            {error && (
+              <p role='alert' className='text-rose-600 dark:text-rose-300'>
+                {error}
+              </p>
+            )}
             <button
-              type='submit'
-              disabled={
-                !password || loading || (shouldAskUsername && !username)
-              }
-              className='inline-flex w-full justify-center rounded-lg bg-green-600 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:from-green-600 hover:to-blue-600 disabled:cursor-not-allowed disabled:opacity-50'
+              disabled={busy || !settings}
+              className='flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3.5 font-semibold text-white hover:bg-teal-800 disabled:opacity-60'
             >
-              {loading ? '登录中...' : '登录'}
+              {busy ? '请稍候…' : register ? '注册并登录' : '登录'}
+              <ArrowRight size={17} />
+            </button>
+          </form>
+          {cloud && settings?.AllowRegister && (
+            <button
+              disabled={busy}
+              className='mt-6 text-sm font-semibold text-teal-700 dark:text-teal-300'
+              onClick={() => {
+                setRegister(!register);
+                setError('');
+                setVisible(false);
+              }}
+            >
+              {register ? '已有账号？返回登录' : '没有账号？立即注册'}
             </button>
           )}
-        </form>
+        </div>
       </div>
-
-      {/* 版本信息显示 */}
       <VersionDisplay />
-    </div>
+    </main>
   );
 }
 

@@ -2,8 +2,9 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getAuthInfoFromCookie } from '@/lib/auth';
+import { getActiveAccount } from '@/lib/account';
 import { getStorage } from '@/lib/db';
+import { validPassword } from '@/lib/password';
 import { IStorage } from '@/lib/types';
 
 export const runtime = 'edge';
@@ -26,14 +27,17 @@ export async function POST(request: NextRequest) {
     const { newPassword } = body;
 
     // 获取认证信息
-    const authInfo = getAuthInfoFromCookie(request);
+    const authInfo = await getActiveAccount(request);
     if (!authInfo || !authInfo.username) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     // 验证新密码
-    if (!newPassword || typeof newPassword !== 'string') {
-      return NextResponse.json({ error: '新密码不得为空' }, { status: 400 });
+    if (!validPassword(newPassword)) {
+      return NextResponse.json(
+        { error: '密码长度应为 8–128 位' },
+        { status: 400 }
+      );
     }
 
     const username = authInfo.username;

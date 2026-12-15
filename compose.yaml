@@ -1,0 +1,30 @@
+services:
+  moontv:
+    build: .
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${MOONTV_PORT:-3000}:3000'
+    environment:
+      USERNAME: ${USERNAME:-admin}
+      PASSWORD: ${PASSWORD:?Please set a strong site owner password}
+      NEXT_PUBLIC_STORAGE_TYPE: redis
+      NEXT_PUBLIC_ENABLE_REGISTER: ${NEXT_PUBLIC_ENABLE_REGISTER:-true}
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - library:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  library:

@@ -143,7 +143,23 @@ docker run -d --name moontv -p 3000:3000 --env PASSWORD=your_password ghcr.io/se
 
 ## Docker Compose 最佳实践
 
-若你使用 docker compose 部署，以下是一些 compose 示例
+### 从本仓库启动账号版
+
+仓库内的 `compose.yaml` 会从当前源码构建 MoonTV，配套启动 Redis 7。需要 Docker 和 Compose v2。先在仓库根目录的 `.env` 中设置 `USERNAME` 和高强度的 `PASSWORD`。请保管好站长密码，它也用于签发登录会话。不要将 `.env` 提交到 Git。
+
+```sh
+docker compose up --build -d
+docker compose ps
+```
+
+- 默认仅监听主机回环地址的 3000 端口，可用 `MOONTV_PORT` 更改端口。多设备使用时，在服务器上通过 HTTPS 反向代理访问同一站点。无需公开 Redis 端口。
+- 这份 Compose 配置在新数据库上默认开放注册。私有站点可在首次启动前设置 `NEXT_PUBLIC_ENABLE_REGISTER=false`。已有站点在管理后台切换注册，数据库保存的开关优先。开放注册时可从登录页或 `/login?mode=register` 创建账号。
+- 用户名支持 2–32 位文字、数字、下划线或短横线。新密码长度为 8–128 位。升级后需要重新登录。旧版明文密码仍可登录，建议升级后立即改密，以便改为加盐哈希存储。改密会撤销原会话对账号数据的访问。
+- 收藏、播放进度、搜索历史和片头片尾设置按账号保存。联网操作会写入服务器，页面可见时每分钟刷新，返回页面或恢复联网也会刷新。点击顶部云图标可立即刷新。写入失败请重做该操作，刷新只拉取服务器上的数据。多设备同时修改同一条记录时，以服务器最后写入为准。
+- Redis 数据保存在 `library` 卷中。请定期备份，避免使用会移除数据卷的 `docker compose down -v`。本地模式继续使用原浏览器数据，不会自动把本地历史上传到账号。
+- 仅在独立测试实例中，使用 Node.js 20 运行 `node scripts/check-sync.mjs http://127.0.0.1:3000`。测试需要开放注册，会创建两个随机用户并验证多会话同步、用户隔离和改密。
+
+以下示例使用上游预构建镜像。如需本分支的改动，请使用上面的源码构建方式。
 
 ### local storage 版本
 
@@ -207,21 +223,21 @@ networks:
 
 ## 环境变量
 
-| 变量                              | 说明                                         | 可选值                           | 默认值                                                                                                                     |
-| --------------------------------- | -------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| USERNAME                          | 非 localstorage 部署时的管理员账号           | 任意字符串                       | （空）                                                                                                                     |
-| PASSWORD                          | 非 localstorage 部署时为管理员密码           | 任意字符串                       | （空）                                                                                                                     |
-| SITE_NAME                         | 站点名称                                     | 任意字符串                       | MoonTV                                                                                                                     |
-| ANNOUNCEMENT                      | 站点公告                                     | 任意字符串                       | 本网站仅提供影视信息搜索服务，所有内容均来自第三方网站。本站不存储任何视频资源，不对任何内容的准确性、合法性、完整性负责。 |
-| NEXT_PUBLIC_STORAGE_TYPE          | 播放记录/收藏的存储方式                      | localstorage、redis、d1、upstash | localstorage                                                                                                               |
-| REDIS_URL                         | redis 连接 url                               | 连接 url                         | 空                                                                                                                         |
-| UPSTASH_URL                       | upstash redis 连接 url                       | 连接 url                         | 空                                                                                                                         |
-| UPSTASH_TOKEN                     | upstash redis 连接 token                     | 连接 token                       | 空                                                                                                                         |
-| NEXT_PUBLIC_ENABLE_REGISTER       | 是否开放注册，仅在非 localstorage 部署时生效 | true / false                     | false                                                                                                                      |
-| NEXT_PUBLIC_SEARCH_MAX_PAGE       | 搜索接口可拉取的最大页数                     | 1-50                             | 5                                                                                                                          |
-| NEXT_PUBLIC_IMAGE_PROXY           | 默认的浏览器端图片代理                       | url prefix                       | (空)                                                                                                                       |
-| NEXT_PUBLIC_DOUBAN_PROXY          | 默认的浏览器端豆瓣数据代理                   | url prefix                       | (空)                                                                                                                       |
-| NEXT_PUBLIC_DISABLE_YELLOW_FILTER | 关闭色情内容过滤                             | true/false                       | false                                                                                                                      |
+| 变量                              | 说明                                    | 可选值                           | 默认值                                                                                                                     |
+| --------------------------------- | --------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| USERNAME                          | 非 localstorage 部署时的管理员账号      | 任意字符串                       | （空）                                                                                                                     |
+| PASSWORD                          | 非 localstorage 部署时为管理员密码      | 任意字符串                       | （空）                                                                                                                     |
+| SITE_NAME                         | 站点名称                                | 任意字符串                       | MoonTV                                                                                                                     |
+| ANNOUNCEMENT                      | 站点公告                                | 任意字符串                       | 本网站仅提供影视信息搜索服务，所有内容均来自第三方网站。本站不存储任何视频资源，不对任何内容的准确性、合法性、完整性负责。 |
+| NEXT_PUBLIC_STORAGE_TYPE          | 播放记录/收藏的存储方式                 | localstorage、redis、d1、upstash | localstorage                                                                                                               |
+| REDIS_URL                         | redis 连接 url                          | 连接 url                         | 空                                                                                                                         |
+| UPSTASH_URL                       | upstash redis 连接 url                  | 连接 url                         | 空                                                                                                                         |
+| UPSTASH_TOKEN                     | upstash redis 连接 token                | 连接 token                       | 空                                                                                                                         |
+| NEXT_PUBLIC_ENABLE_REGISTER       | 新数据库初始注册开关，限非 localstorage | true / false                     | false                                                                                                                      |
+| NEXT_PUBLIC_SEARCH_MAX_PAGE       | 搜索接口可拉取的最大页数                | 1-50                             | 5                                                                                                                          |
+| NEXT_PUBLIC_IMAGE_PROXY           | 默认的浏览器端图片代理                  | url prefix                       | (空)                                                                                                                       |
+| NEXT_PUBLIC_DOUBAN_PROXY          | 默认的浏览器端豆瓣数据代理              | url prefix                       | (空)                                                                                                                       |
+| NEXT_PUBLIC_DISABLE_YELLOW_FILTER | 关闭色情内容过滤                        | true/false                       | false                                                                                                                      |
 
 ## 配置说明
 
@@ -328,5 +344,7 @@ MoonTV 支持标准的苹果 CMS V10 API 格式。
 - 感谢所有提供免费影视接口的站点。
 
 ---
-## Star趋势
+
+## Star 趋势
+
 [![Stargazers over time](https://starchart.cc/senshinya/MoonTV.svg?variant=adaptive)](https://starchart.cc/senshinya/MoonTV)

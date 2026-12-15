@@ -1,24 +1,17 @@
 # ---- 第 1 阶段：安装依赖 ----
 FROM node:20-alpine AS deps
 
-# 启用 corepack 并激活 pnpm（Node20 默认提供 corepack）
-RUN corepack enable && corepack prepare pnpm@latest --activate
-
 WORKDIR /app
-
-# 仅复制依赖清单，提高构建缓存利用率
 COPY package.json pnpm-lock.yaml ./
 
-# 安装所有依赖（含 devDependencies，后续会裁剪）
-RUN pnpm install --frozen-lockfile
+# 使用 package.json 固定的 pnpm 版本。企业代理可通过 BuildKit 临时挂载 CA。
+RUN --mount=type=secret,id=npm_ca \
+    if [ -f /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi && \
+    npm install -g "$(node -p 'require("./package.json").packageManager.split("+")[0]')" && \
+    pnpm install --frozen-lockfile
 
 # ---- 第 2 阶段：构建项目 ----
-FROM node:20-alpine AS builder
-RUN corepack enable && corepack prepare pnpm@latest --activate
-WORKDIR /app
-
-# 复制依赖
-COPY --from=deps /app/node_modules ./node_modules
+FROM deps AS builder
 # 复制全部源代码
 COPY . .
 
@@ -29,7 +22,7 @@ RUN find ./src -type f -name "route.ts" -print0 \
 ENV DOCKER_ENV=true
 
 # For Docker builds, force dynamic rendering to read runtime environment variables.
-RUN sed -i "/const inter = Inter({ subsets: \['latin'] });/a export const dynamic = 'force-dynamic';" src/app/layout.tsx
+RUN printf "\nexport const dynamic = 'force-dynamic';\n" >> src/app/layout.tsx
 
 # 生成生产构建
 RUN pnpm run build

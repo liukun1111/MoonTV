@@ -30,18 +30,24 @@ body {
 }
 
 html:not(.dark) body {
-  background: linear-gradient(
-    180deg,
-    #e6f3fb 0%,
-    #eaf3f7 18%,
-    #f7f7f3 38%,
-    #e9ecef 60%,
-    #dbe3ea 80%,
-    #d3dde6 100%
-  );
-  background-attachment: fixed;
+  background: #f5f8f8;
 }
-
+html.dark body {
+  background: #09141d;
+}
+:focus-visible {
+  outline: 3px solid #14b8a6;
+  outline-offset: 3px;
+}
+.moon-bay {
+  background: linear-gradient(90deg, #092534 0%, #092534e8 26%, transparent 71%),
+    url('/moon-bay.svg') right 58% / cover no-repeat #092534;
+}
+@media (max-width: 640px) {
+  .moon-bay {
+    background-position: center, right 10% center;
+  }
+}
 /* 自定义滚动条样式 */
 ::-webkit-scrollbar {
   width: 8px;

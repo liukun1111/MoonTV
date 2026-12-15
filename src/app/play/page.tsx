@@ -748,7 +748,7 @@ function PlayPageClient() {
       if (!currentSource || !currentId) return;
 
       try {
-        const allRecords = await getAllPlayRecords();
+        const allRecords = await getAllPlayRecords(true);
         const key = generateStorageKey(currentSource, currentId);
         const record = allRecords[key];
 
@@ -774,22 +774,26 @@ function PlayPageClient() {
 
   // 跳过片头片尾配置处理
   useEffect(() => {
-    // 仅在初次挂载时检查跳过片头片尾配置
-    const initSkipConfig = async () => {
-      if (!currentSource || !currentId) return;
-
-      try {
-        const config = await getSkipConfig(currentSource, currentId);
-        if (config) {
-          setSkipConfig(config);
-        }
-      } catch (err) {
-        console.error('读取跳过片头片尾配置失败:', err);
-      }
+    if (!currentSource || !currentId) return;
+    const key = generateStorageKey(currentSource, currentId);
+    let active = true;
+    const apply = (value?: typeof skipConfig | null) => {
+      setSkipConfig(value ?? { enable: false, intro_time: 0, outro_time: 0 });
     };
-
-    initSkipConfig();
-  }, []);
+    const unsubscribe = subscribeToDataUpdates<
+      Record<string, typeof skipConfig>
+    >('skipConfigsUpdated', (configs) => {
+      active = false;
+      apply(configs[key]);
+    });
+    getSkipConfig(currentSource, currentId).then((config) => {
+      if (active) apply(config);
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [currentSource, currentId]);
 
   // 处理换源
   const handleSourceChange = async (

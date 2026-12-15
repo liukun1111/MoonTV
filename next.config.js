@@ -66,6 +66,15 @@ const nextConfig = {
 
 const withPWA = require('next-pwa')({
   dest: 'public',
+  // 账号数据不能使用按 URL 共享的离线响应。
+  runtimeCaching: [
+    {
+      urlPattern: ({ sameOrigin, url }) =>
+        sameOrigin && url.pathname.startsWith('/api/'),
+      handler: 'NetworkOnly',
+    },
+    ...require('next-pwa/cache'),
+  ],
   disable: process.env.NODE_ENV === 'development',
   register: true,
   skipWaiting: true,

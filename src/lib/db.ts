@@ -138,8 +138,11 @@ export class DbManager {
     await this.storage.registerUser(userName, password);
   }
 
-  async verifyUser(userName: string, password: string): Promise<boolean> {
-    return this.storage.verifyUser(userName, password);
+  async getUserVersion(
+    userName: string,
+    password?: string
+  ): Promise<string | null> {
+    return this.storage.getUserVersion(userName, password);
   }
 
   // 检查用户是否已存在

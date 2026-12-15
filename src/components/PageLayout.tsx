@@ -1,4 +1,5 @@
 import { BackButton } from './BackButton';
+import CloudSync from './CloudSync';
 import MobileBottomNav from './MobileBottomNav';
 import MobileHeader from './MobileHeader';
 import Sidebar from './Sidebar';
@@ -33,9 +34,14 @@ const PageLayout = ({ children, activePath = '/' }: PageLayoutProps) => {
           )}
 
           {/* 桌面端顶部按钮 */}
-          <div className='absolute top-2 right-4 z-20 hidden md:flex items-center gap-2'>
-            <ThemeToggle />
-            <UserMenu />
+          <div className='absolute -top-11 left-2 md:top-2 md:left-auto md:right-3 z-20 flex items-center gap-1'>
+            <div className={activePath === '/play' ? 'ml-12 md:ml-0' : ''}>
+              <CloudSync />
+            </div>
+            <div className='hidden md:flex items-center gap-2'>
+              <ThemeToggle />
+              <UserMenu />
+            </div>
           </div>
 
           {/* 主内容 */}

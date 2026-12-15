@@ -1,2 +1,8 @@
 .env
 .env*.local
+.git
+.next
+node_modules
+coverage
+public/sw.js
+public/workbox-*.js

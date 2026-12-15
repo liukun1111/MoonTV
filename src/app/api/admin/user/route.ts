@@ -2,9 +2,10 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getAuthInfoFromCookie } from '@/lib/auth';
-import { getConfig } from '@/lib/config';
+import { getActiveAccount } from '@/lib/account';
+import { getConfig, includeRegisteredUsers } from '@/lib/config';
 import { getStorage } from '@/lib/db';
+import { validPassword, validUsername } from '@/lib/password';
 import { IStorage } from '@/lib/types';
 
 export const runtime = 'edge';
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
-    const authInfo = getAuthInfoFromCookie(request);
+    const authInfo = await getActiveAccount(request);
     if (!authInfo || !authInfo.username) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -91,6 +92,23 @@ export async function POST(request: NextRequest) {
       operatorRole = 'admin';
     }
 
+    if (
+      action === 'add' &&
+      (typeof targetUsername !== 'string' || !validUsername(targetUsername))
+    )
+      return NextResponse.json(
+        { error: '用户名应为 2–32 位文字、数字、下划线或短横线' },
+        { status: 400 }
+      );
+    if (
+      (action === 'add' || action === 'changePassword') &&
+      !validPassword(targetPassword)
+    )
+      return NextResponse.json(
+        { error: '密码长度应为 8–128 位' },
+        { status: 400 }
+      );
+    await includeRegisteredUsers(adminConfig);
     // 查找目标用户条目
     let targetEntry = adminConfig.UserConfig.Users.find(
       (u) => u.username === targetUsername

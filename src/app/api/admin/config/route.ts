@@ -2,9 +2,9 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+import { getActiveAccount } from '@/lib/account';
 import { AdminConfigResult } from '@/lib/admin.types';
-import { getAuthInfoFromCookie } from '@/lib/auth';
-import { getConfig } from '@/lib/config';
+import { getConfig, includeRegisteredUsers } from '@/lib/config';
 
 export const runtime = 'edge';
 
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const authInfo = getAuthInfoFromCookie(request);
+  const authInfo = await getActiveAccount(request);
   if (!authInfo || !authInfo.username) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -45,6 +45,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    await includeRegisteredUsers(config);
     return NextResponse.json(result, {
       headers: {
         'Cache-Control': 'no-store', // 管理员配置不缓存

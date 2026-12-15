@@ -1,6 +1,7 @@
 /* eslint-disable no-console, @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion */
 
 import { AdminConfig } from './admin.types';
+import { credentialVersion, DuplicateUser, hashPassword } from './password';
 import { Favorite, IStorage, PlayRecord, SkipConfig } from './types';
 
 // 搜索历史最大条数
@@ -277,15 +278,19 @@ export class D1Storage implements IStorage {
       const db = await this.getDatabase();
       await db
         .prepare('INSERT INTO users (username, password) VALUES (?, ?)')
-        .bind(userName, password)
+        .bind(userName, await hashPassword(password))
         .run();
     } catch (err) {
-      console.error('Failed to register user:', err);
+      if (String(err).includes('UNIQUE constraint failed'))
+        throw new DuplicateUser();
       throw err;
     }
   }
 
-  async verifyUser(userName: string, password: string): Promise<boolean> {
+  async getUserVersion(
+    userName: string,
+    password?: string
+  ): Promise<string | null> {
     try {
       const db = await this.getDatabase();
       const result = await db
@@ -293,7 +298,7 @@ export class D1Storage implements IStorage {
         .bind(userName)
         .first<{ password: string }>();
 
-      return result?.password === password;
+      return result ? credentialVersion(result.password, password) : null;
     } catch (err) {
       console.error('Failed to verify user:', err);
       throw err;
@@ -320,7 +325,7 @@ export class D1Storage implements IStorage {
       const db = await this.getDatabase();
       await db
         .prepare('UPDATE users SET password = ? WHERE username = ?')
-        .bind(newPassword, userName)
+        .bind(await hashPassword(newPassword), userName)
         .run();
     } catch (err) {
       console.error('Failed to change password:', err);
