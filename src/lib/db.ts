@@ -134,8 +134,12 @@ export class DbManager {
   }
 
   // ---------- 用户相关 ----------
-  async registerUser(userName: string, password: string): Promise<void> {
-    await this.storage.registerUser(userName, password);
+  async registerUser(
+    userName: string,
+    password: string,
+    verifiedEmail?: string
+  ): Promise<void> {
+    await this.storage.registerUser(userName, password, verifiedEmail);
   }
 
   async getUserVersion(

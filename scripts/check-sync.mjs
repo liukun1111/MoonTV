@@ -72,7 +72,7 @@ const favorite = {
   year: '2026',
   total_episodes: 3,
   save_time: Date.now(),
-  search_title: '测试片',
+  search_title: '测试片原名',
 };
 const record = { ...favorite, index: 1, play_time: 70, total_time: 900 };
 const config = { enable: true, intro_time: 10, outro_time: 15 };

@@ -44,7 +44,11 @@ export interface IStorage {
   deleteFavorite(userName: string, key: string): Promise<void>;
 
   // 用户相关
-  registerUser(userName: string, password: string): Promise<void>;
+  registerUser(
+    userName: string,
+    password: string,
+    verifiedEmail?: string
+  ): Promise<void>;
   getUserVersion(userName: string, password?: string): Promise<string | null>;
   // 检查用户是否存在（无需密码）
   checkUserExist(userName: string): Promise<boolean>;

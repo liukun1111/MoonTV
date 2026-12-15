@@ -3,6 +3,7 @@
 import { NextResponse } from 'next/server';
 
 import { getConfig } from '@/lib/config';
+import { requiresEmail } from '@/lib/registration-email';
 
 export const runtime = 'edge';
 
@@ -13,6 +14,7 @@ export async function GET() {
     AllowRegister:
       (process.env.NEXT_PUBLIC_STORAGE_TYPE || 'localstorage') !==
         'localstorage' && config.UserConfig.AllowRegister,
+    RequireEmail: requiresEmail(),
     SiteName: config.SiteConfig.SiteName,
     StorageType: process.env.NEXT_PUBLIC_STORAGE_TYPE || 'localstorage',
   };

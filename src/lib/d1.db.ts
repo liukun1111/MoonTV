@@ -38,28 +38,21 @@ interface D1ExecResult {
   duration: number;
 }
 
-// 获取全局D1数据库实例
-function getD1Database(): D1Database {
-  return (process.env as any).DB as D1Database;
+// next-on-pages 将绑定注入当前请求，不能跨请求缓存 D1 对象。
+export function getD1Database(): D1Database {
+  const db = (process.env as any).DB as D1Database;
+  if (!db?.prepare) throw new Error('请为 Pages 绑定 D1 数据库 DB');
+  return db;
 }
 
 export class D1Storage implements IStorage {
-  private db: D1Database | null = null;
-
-  private async getDatabase(): Promise<D1Database> {
-    if (!this.db) {
-      this.db = getD1Database();
-    }
-    return this.db;
-  }
-
   // 播放记录相关
   async getPlayRecord(
     userName: string,
     key: string
   ): Promise<PlayRecord | null> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       const result = await db
         .prepare('SELECT * FROM play_records WHERE username = ? AND key = ?')
         .bind(userName, key)
@@ -91,7 +84,7 @@ export class D1Storage implements IStorage {
     record: PlayRecord
   ): Promise<void> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       await db
         .prepare(
           `
@@ -125,7 +118,7 @@ export class D1Storage implements IStorage {
     userName: string
   ): Promise<Record<string, PlayRecord>> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       const result = await db
         .prepare(
           'SELECT * FROM play_records WHERE username = ? ORDER BY save_time DESC'
@@ -159,7 +152,7 @@ export class D1Storage implements IStorage {
 
   async deletePlayRecord(userName: string, key: string): Promise<void> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       await db
         .prepare('DELETE FROM play_records WHERE username = ? AND key = ?')
         .bind(userName, key)
@@ -173,7 +166,7 @@ export class D1Storage implements IStorage {
   // 收藏相关
   async getFavorite(userName: string, key: string): Promise<Favorite | null> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       const result = await db
         .prepare('SELECT * FROM favorites WHERE username = ? AND key = ?')
         .bind(userName, key)
@@ -188,7 +181,7 @@ export class D1Storage implements IStorage {
         year: result.year,
         total_episodes: result.total_episodes,
         save_time: result.save_time,
-        search_title: result.search_title,
+        search_title: result.search_title ?? result.title,
       };
     } catch (err) {
       console.error('Failed to get favorite:', err);
@@ -202,26 +195,35 @@ export class D1Storage implements IStorage {
     favorite: Favorite
   ): Promise<void> {
     try {
-      const db = await this.getDatabase();
-      await db
-        .prepare(
-          `
-          INSERT OR REPLACE INTO favorites 
-          (username, key, title, source_name, cover, year, total_episodes, save_time)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        `
-        )
-        .bind(
-          userName,
-          key,
-          favorite.title,
-          favorite.source_name,
-          favorite.cover,
-          favorite.year,
-          favorite.total_episodes,
-          favorite.save_time
-        )
-        .run();
+      const db = getD1Database();
+      const values = [
+        userName,
+        key,
+        favorite.title,
+        favorite.source_name,
+        favorite.cover,
+        favorite.year,
+        favorite.total_episodes,
+        favorite.save_time,
+      ];
+      const insert =
+        'INSERT OR REPLACE INTO favorites (username, key, title, source_name, cover, year, total_episodes, save_time';
+      try {
+        await db
+          .prepare(
+            insert + ', search_title) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+          )
+          .bind(...values, favorite.search_title ?? favorite.title)
+          .run();
+      } catch (error) {
+        // 仍使用旧版初始化 SQL 的站点可以先升级应用，稍后再执行迁移。
+        if (!String(error).includes('no column named search_title'))
+          throw error;
+        await db
+          .prepare(insert + ') VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+          .bind(...values)
+          .run();
+      }
     } catch (err) {
       console.error('Failed to set favorite:', err);
       throw err;
@@ -230,7 +232,7 @@ export class D1Storage implements IStorage {
 
   async getAllFavorites(userName: string): Promise<Record<string, Favorite>> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       const result = await db
         .prepare(
           'SELECT * FROM favorites WHERE username = ? ORDER BY save_time DESC'
@@ -248,7 +250,7 @@ export class D1Storage implements IStorage {
           year: row.year,
           total_episodes: row.total_episodes,
           save_time: row.save_time,
-          search_title: row.search_title,
+          search_title: row.search_title ?? row.title,
         };
       });
 
@@ -261,7 +263,7 @@ export class D1Storage implements IStorage {
 
   async deleteFavorite(userName: string, key: string): Promise<void> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       await db
         .prepare('DELETE FROM favorites WHERE username = ? AND key = ?')
         .bind(userName, key)
@@ -273,13 +275,26 @@ export class D1Storage implements IStorage {
   }
 
   // 用户相关
-  async registerUser(userName: string, password: string): Promise<void> {
+  async registerUser(
+    userName: string,
+    password: string,
+    verifiedEmail?: string
+  ): Promise<void> {
     try {
-      const db = await this.getDatabase();
-      await db
+      const db = getD1Database();
+      const create = db
         .prepare('INSERT INTO users (username, password) VALUES (?, ?)')
-        .bind(userName, await hashPassword(password))
-        .run();
+        .bind(userName, await hashPassword(password));
+      if (verifiedEmail) {
+        await db.batch([
+          create,
+          db
+            .prepare('INSERT INTO user_emails (username, email) VALUES (?, ?)')
+            .bind(userName, verifiedEmail),
+        ]);
+      } else {
+        await create.run();
+      }
     } catch (err) {
       if (String(err).includes('UNIQUE constraint failed'))
         throw new DuplicateUser();
@@ -292,7 +307,7 @@ export class D1Storage implements IStorage {
     password?: string
   ): Promise<string | null> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       const result = await db
         .prepare('SELECT password FROM users WHERE username = ?')
         .bind(userName)
@@ -307,7 +322,7 @@ export class D1Storage implements IStorage {
 
   async checkUserExist(userName: string): Promise<boolean> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       const result = await db
         .prepare('SELECT 1 FROM users WHERE username = ?')
         .bind(userName)
@@ -322,7 +337,7 @@ export class D1Storage implements IStorage {
 
   async changePassword(userName: string, newPassword: string): Promise<void> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       await db
         .prepare('UPDATE users SET password = ? WHERE username = ?')
         .bind(await hashPassword(newPassword), userName)
@@ -335,7 +350,7 @@ export class D1Storage implements IStorage {
 
   async deleteUser(userName: string): Promise<void> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       const statements = [
         db.prepare('DELETE FROM users WHERE username = ?').bind(userName),
         db
@@ -360,7 +375,7 @@ export class D1Storage implements IStorage {
   // 搜索历史相关
   async getSearchHistory(userName: string): Promise<string[]> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       const result = await db
         .prepare(
           'SELECT keyword FROM search_history WHERE username = ? ORDER BY created_at DESC LIMIT ?'
@@ -377,7 +392,7 @@ export class D1Storage implements IStorage {
 
   async addSearchHistory(userName: string, keyword: string): Promise<void> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       // 先删除可能存在的重复记录
       await db
         .prepare(
@@ -415,7 +430,7 @@ export class D1Storage implements IStorage {
 
   async deleteSearchHistory(userName: string, keyword?: string): Promise<void> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       if (keyword) {
         await db
           .prepare(
@@ -438,7 +453,7 @@ export class D1Storage implements IStorage {
   // 用户列表
   async getAllUsers(): Promise<string[]> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       const result = await db
         .prepare('SELECT username FROM users ORDER BY created_at ASC')
         .all<{ username: string }>();
@@ -453,7 +468,7 @@ export class D1Storage implements IStorage {
   // 管理员配置相关
   async getAdminConfig(): Promise<AdminConfig | null> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       const result = await db
         .prepare('SELECT config FROM admin_config WHERE id = 1')
         .first<{ config: string }>();
@@ -469,7 +484,7 @@ export class D1Storage implements IStorage {
 
   async setAdminConfig(config: AdminConfig): Promise<void> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       await db
         .prepare(
           'INSERT OR REPLACE INTO admin_config (id, config) VALUES (1, ?)'
@@ -489,7 +504,7 @@ export class D1Storage implements IStorage {
     id: string
   ): Promise<SkipConfig | null> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       const result = await db
         .prepare(
           'SELECT * FROM skip_configs WHERE username = ? AND source = ? AND id_video = ?'
@@ -517,7 +532,7 @@ export class D1Storage implements IStorage {
     config: SkipConfig
   ): Promise<void> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       await db
         .prepare(
           `
@@ -547,7 +562,7 @@ export class D1Storage implements IStorage {
     id: string
   ): Promise<void> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       await db
         .prepare(
           'DELETE FROM skip_configs WHERE username = ? AND source = ? AND id_video = ?'
@@ -564,7 +579,7 @@ export class D1Storage implements IStorage {
     userName: string
   ): Promise<{ [key: string]: SkipConfig }> {
     try {
-      const db = await this.getDatabase();
+      const db = getD1Database();
       const result = await db
         .prepare(
           'SELECT source, id_video, enable, intro_time, outro_time FROM skip_configs WHERE username = ?'

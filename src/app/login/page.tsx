@@ -74,7 +74,11 @@ function VersionDisplay() {
   );
 }
 
-type Settings = { StorageType: string; AllowRegister: boolean };
+type Settings = {
+  StorageType: string;
+  AllowRegister: boolean;
+  RequireEmail: boolean;
+};
 const inputClass =
   'mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-base font-normal dark:bg-slate-800 dark:border-slate-700';
 
@@ -85,6 +89,9 @@ function LoginPageClient() {
   const [register, setRegister] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const [sentTo, setSentTo] = useState('');
   const [visible, setVisible] = useState(false);
   const cloud = settings && settings.StorageType !== 'localstorage';
   useEffect(() => {
@@ -106,9 +113,47 @@ function LoginPageClient() {
     return () => controller.abort();
   }, [search]);
 
+  useEffect(() => {
+    if (!cooldown) return;
+    const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  async function sendCode(e: React.MouseEvent<HTMLButtonElement>) {
+    const email = e.currentTarget.form?.elements.namedItem('email');
+    if (
+      !(email instanceof HTMLInputElement) ||
+      !email.reportValidity() ||
+      sending ||
+      cooldown
+    )
+      return;
+    const address = email.value;
+    setSending(true);
+    setError('');
+    setSentTo('');
+    try {
+      const res = await fetch('/api/register/code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: address }),
+      });
+      if (!res.ok) {
+        setError((await res.json()).error || '验证码发送失败');
+        return;
+      }
+      setSentTo(address);
+      setCooldown(60);
+    } catch {
+      setError('验证码发送失败，请稍后重试');
+    } finally {
+      setSending(false);
+    }
+  }
+
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!settings || busy) return;
+    if (!settings || busy || sending) return;
     const data = new FormData(e.currentTarget);
     const username = data.get('username');
     const password = data.get('password');
@@ -122,7 +167,13 @@ function LoginPageClient() {
       const res = await fetch(register ? '/api/register' : '/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({
+          username,
+          password,
+          ...(register && settings.RequireEmail
+            ? { email: data.get('email'), code: data.get('code') }
+            : {}),
+        }),
       });
       if (!res.ok) {
         setError((await res.json()).error || '请求失败，请重试');
@@ -245,13 +296,67 @@ function LoginPageClient() {
                 />
               </label>
             )}
+            {register && settings?.RequireEmail && (
+              <>
+                <label className='block'>
+                  邮箱
+                  <input
+                    type='email'
+                    name='email'
+                    required
+                    autoComplete='email'
+                    className={inputClass}
+                    maxLength={254}
+                    placeholder='接收验证码的邮箱'
+                    readOnly={sending}
+                    onChange={() => setSentTo('')}
+                  />
+                </label>
+                <div>
+                  <label htmlFor='signup-code'>邮箱验证码</label>
+                  <div className='flex items-stretch gap-2 mt-2'>
+                    <input
+                      id='signup-code'
+                      name='code'
+                      autoComplete='one-time-code'
+                      inputMode='numeric'
+                      pattern='[0-9]{6}'
+                      maxLength={6}
+                      className={inputClass + ' min-w-0 !mt-0'}
+                      required
+                      placeholder='6 位数字'
+                    />
+                    <button
+                      type='button'
+                      onClick={sendCode}
+                      disabled={busy || sending || cooldown > 0}
+                      className='shrink-0 rounded-xl px-3 font-semibold text-teal-800 bg-teal-50 disabled:opacity-60'
+                    >
+                      {sending
+                        ? '发送中…'
+                        : cooldown
+                        ? cooldown + ' 秒后重发'
+                        : '获取验证码'}
+                    </button>
+                  </div>
+                  {sentTo && (
+                    <p
+                      role='status'
+                      className='mt-2 break-all text-xs text-slate-500'
+                    >
+                      已发送至 {sentTo}，10 分钟内有效。
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
             {error && (
               <p role='alert' className='text-rose-600 dark:text-rose-300'>
                 {error}
               </p>
             )}
             <button
-              disabled={busy || !settings}
+              disabled={busy || sending || !settings}
               className='flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3.5 font-semibold text-white hover:bg-teal-800 disabled:opacity-60'
             >
               {busy ? '请稍候…' : register ? '注册并登录' : '登录'}
@@ -260,10 +365,11 @@ function LoginPageClient() {
           </form>
           {cloud && settings?.AllowRegister && (
             <button
-              disabled={busy}
+              disabled={busy || sending}
               className='mt-6 text-sm font-semibold text-teal-700 dark:text-teal-300'
               onClick={() => {
                 setRegister(!register);
+                setSentTo('');
                 setError('');
                 setVisible(false);
               }}
