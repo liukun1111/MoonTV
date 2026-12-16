@@ -22,10 +22,12 @@ import {
   subscribeToDataUpdates,
 } from '@/lib/db.client';
 import { SearchResult } from '@/lib/types';
-import { getVideoResolutionFromM3u8, processImageUrl } from '@/lib/utils';
+import { getVideoResolutionFromM3u8 } from '@/lib/utils';
 
 import EpisodeSelector from '@/components/EpisodeSelector';
 import PageLayout from '@/components/PageLayout';
+import Poster from '@/components/Poster';
+import SleepTimer, { useSleepTimer } from '@/components/SleepTimer';
 
 // 扩展 HTMLVideoElement 类型以支持 hls 属性
 declare global {
@@ -192,6 +194,7 @@ function PlayPageClient() {
   const lastSaveTimeRef = useRef<number>(0);
 
   const artPlayerRef = useRef<any>(null);
+  const sleep = useSleepTimer(artPlayerRef);
   const artRef = useRef<HTMLDivElement | null>(null);
 
   // -----------------------------------------------------------------------------
@@ -934,7 +937,8 @@ function PlayPageClient() {
     // 忽略输入框中的按键事件
     if (
       (e.target as HTMLElement).tagName === 'INPUT' ||
-      (e.target as HTMLElement).tagName === 'TEXTAREA'
+      (e.target as HTMLElement).tagName === 'TEXTAREA' ||
+      (e.target as HTMLElement).tagName === 'SELECT'
     )
       return;
 
@@ -1482,9 +1486,10 @@ function PlayPageClient() {
         setIsVideoLoading(false);
       });
 
+      artPlayerRef.current.on('video:play', sleep.resume);
       // 监听视频时间更新事件，实现跳过片头片尾
       artPlayerRef.current.on('video:timeupdate', () => {
-        if (!skipConfigRef.current.enable) return;
+        if (sleep.stopIfDue() || !skipConfigRef.current.enable) return;
 
         const currentTime = artPlayerRef.current.currentTime || 0;
         const duration = artPlayerRef.current.duration || 0;
@@ -1512,6 +1517,7 @@ function PlayPageClient() {
           currentTime >
             artPlayerRef.current.duration + skipConfigRef.current.outro_time
         ) {
+          if (sleep.stopIfDue(true)) return;
           if (
             currentEpisodeIndexRef.current <
             (detailRef.current?.episodes?.length || 1) - 1
@@ -1535,11 +1541,18 @@ function PlayPageClient() {
 
       // 监听视频播放结束事件，自动播放下一集
       artPlayerRef.current.on('video:ended', () => {
+        if (sleep.stopIfDue(true)) return;
+        const endedPlayer = artPlayerRef.current;
         const d = detailRef.current;
         const idx = currentEpisodeIndexRef.current;
         if (d && d.episodes && idx < d.episodes.length - 1) {
           setTimeout(() => {
-            setCurrentEpisodeIndex(idx + 1);
+            if (
+              endedPlayer === artPlayerRef.current &&
+              idx === currentEpisodeIndexRef.current &&
+              !sleep.stopIfDue(true)
+            )
+              setCurrentEpisodeIndex(idx + 1);
           }, 1000);
         }
       });
@@ -1748,7 +1761,7 @@ function PlayPageClient() {
     <PageLayout activePath='/play'>
       <div className='flex flex-col gap-3 py-4 px-5 lg:px-[3rem] 2xl:px-20'>
         {/* 第一行：影片标题 */}
-        <div className='py-1'>
+        <div className='py-1 md:pr-52'>
           <h1 className='text-xl font-semibold text-gray-900 dark:text-gray-100'>
             {videoTitle || '影片标题'}
             {totalEpisodes > 1 && (
@@ -1760,13 +1773,13 @@ function PlayPageClient() {
         </div>
         {/* 第二行：播放器和选集 */}
         <div className='space-y-2'>
-          {/* 折叠控制 - 仅在 lg 及以上屏幕显示 */}
-          <div className='hidden lg:flex justify-end'>
+          <div className='flex items-center justify-end gap-3'>
+            <SleepTimer timer={sleep.timer} change={sleep.change} />
             <button
               onClick={() =>
                 setIsEpisodeSelectorCollapsed(!isEpisodeSelectorCollapsed)
               }
-              className='group relative flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-white/80 hover:bg-white dark:bg-gray-800/80 dark:hover:bg-gray-800 backdrop-blur-sm border border-gray-200/50 dark:border-gray-700/50 shadow-sm hover:shadow-md transition-all duration-200'
+              className='group relative hidden lg:flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-white/80 hover:bg-white dark:bg-gray-800/80 dark:hover:bg-gray-800 backdrop-blur-sm border border-gray-200/50 dark:border-gray-700/50 shadow-sm hover:shadow-md transition-all duration-200'
               title={
                 isEpisodeSelectorCollapsed ? '显示选集面板' : '隐藏选集面板'
               }
@@ -1936,18 +1949,13 @@ function PlayPageClient() {
           {/* 封面展示 */}
           <div className='hidden md:block md:col-span-1 md:order-first'>
             <div className='pl-0 py-4 pr-6'>
-              <div className='bg-gray-300 dark:bg-gray-700 aspect-[2/3] flex items-center justify-center rounded-xl overflow-hidden'>
-                {videoCover ? (
-                  <img
-                    src={processImageUrl(videoCover)}
-                    alt={videoTitle}
-                    className='w-full h-full object-cover'
-                  />
-                ) : (
-                  <span className='text-gray-600 dark:text-gray-400'>
-                    封面图片
-                  </span>
-                )}
+              <div className='relative aspect-[2/3] overflow-hidden rounded-xl bg-gray-300 dark:bg-gray-700'>
+                <Poster
+                  src={videoCover}
+                  title={videoTitle}
+                  year={videoYear}
+                  showTitle
+                />
               </div>
             </div>
           </div>

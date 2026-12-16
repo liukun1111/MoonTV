@@ -2,6 +2,7 @@ import { DoubanItem, DoubanResult } from './types';
 import { getDoubanProxyUrl } from './utils';
 
 interface DoubanCategoriesParams {
+  quiet?: boolean;
   kind: 'tv' | 'movie';
   category: string;
   type: string;
@@ -120,7 +121,7 @@ export async function fetchDoubanCategories(
     };
   } catch (error) {
     // 触发全局错误提示
-    if (typeof window !== 'undefined') {
+    if (!params.quiet && typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('globalError', {
           detail: { message: '获取豆瓣分类数据失败' },
@@ -149,7 +150,7 @@ export async function getDoubanCategories(
 
     if (!response.ok) {
       // 触发全局错误提示
-      if (typeof window !== 'undefined') {
+      if (!params.quiet && typeof window !== 'undefined') {
         window.dispatchEvent(
           new CustomEvent('globalError', {
             detail: { message: '获取豆瓣分类数据失败' },

@@ -1,16 +1,39 @@
 'use client';
 
-import { Bookmark, Compass, Search, X } from 'lucide-react';
+import {
+  Bookmark,
+  Compass,
+  Dice5,
+  Leaf,
+  Puzzle,
+  Search,
+  Smile,
+  X,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+
+import { Category, Feed, Pool } from '@/lib/screening';
+import type { DoubanItem } from '@/lib/types';
 
 import ContinueWatching from '@/components/ContinueWatching';
 import DiscoverRow from '@/components/DiscoverRow';
 import FavoriteLibrary from '@/components/FavoriteLibrary';
+import FilmDraw from '@/components/FilmDraw';
 import PageLayout from '@/components/PageLayout';
 import { useSite } from '@/components/SiteProvider';
+import { useHomeLibrary } from '@/components/useHomeLibrary';
 
 function HomeClient() {
+  const { favorites, records } = useHomeLibrary();
+  const [pool, setPool] = useState<Pool>();
+  const [feed, setFeed] = useState<Feed>({});
+  const updateFeed = useCallback(
+    (category: Category, items: DoubanItem[]) =>
+      setFeed((old) => ({ ...old, [category]: items })),
+    []
+  );
+  const input = useRef<HTMLInputElement>(null);
   const [library, setLibrary] = useState(false);
   const { announcement } = useSite();
   const [showAnnouncement, setShowAnnouncement] = useState(false);
@@ -21,6 +44,26 @@ function HomeClient() {
         localStorage.getItem('hasSeenAnnouncement') !== announcement
     );
   }, [announcement]);
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (
+        event.key !== '/' ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.isComposing ||
+        pool ||
+        showAnnouncement ||
+        (event.target instanceof HTMLElement &&
+          event.target.closest('input, textarea, select, [contenteditable]'))
+      )
+        return;
+      event.preventDefault();
+      input.current?.focus();
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [pool, showAnnouncement]);
   function handleCloseAnnouncement(text: string) {
     setShowAnnouncement(false);
     localStorage.setItem('hasSeenAnnouncement', text);
@@ -52,8 +95,9 @@ function HomeClient() {
             </button>
           ))}
         </nav>
-        <section className='moon-bay mb-8 flex min-h-[208px] flex-col justify-center rounded-3xl p-6 text-white sm:min-h-[252px] sm:p-10'>
-          <h1 className='mb-6 text-2xl font-bold tracking-tight sm:text-4xl'>
+        <section className='moon-bay relative isolate mb-7 flex min-h-[228px] flex-col justify-center overflow-hidden rounded-3xl p-5 text-white sm:min-h-[278px] sm:px-9 sm:py-8 lg:px-11'>
+          <span aria-hidden className='moon-trail' />
+          <h1 className='mb-5 text-[1.65rem] font-bold tracking-tight sm:text-4xl'>
             {library ? '我的私人片单' : '今晚，看点什么？'}
           </h1>
           <form
@@ -67,26 +111,76 @@ function HomeClient() {
                 query ? '/search?q=' + encodeURIComponent(query) : '/search'
               );
             }}
-            className='flex w-full max-w-md items-center gap-2 rounded-2xl bg-white p-1.5 pl-4 shadow-lg focus-within:ring-2 focus-within:ring-teal-300 sm:w-3/4'
+            className='flex w-full max-w-[480px] items-center gap-2 rounded-2xl bg-white p-1.5 pl-4 shadow-lg focus-within:ring-2 focus-within:ring-teal-300 sm:w-3/4'
           >
             <Search className='shrink-0 text-slate-400' size={19} />
             <input
+              ref={input}
               name='q'
               aria-label='搜索影片'
               placeholder='输入电影、剧集或综艺名称'
               className='min-w-0 flex-1 border-0 bg-transparent p-0 py-2 focus:ring-0 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none'
             />
+            <kbd
+              aria-hidden
+              className='mr-2 hidden rounded border px-2 text-sm text-slate-400 lg:block'
+            >
+              /
+            </kbd>
             <button className='rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-medium hover:bg-teal-800'>
               搜索
             </button>
           </form>
+          <div className='mt-4 flex flex-wrap items-center gap-1.5 sm:gap-2'>
+            <button
+              onClick={() => setPool(library ? '收藏' : '随心')}
+              className='inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-2.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-amber-200 sm:px-4 sm:text-sm'
+            >
+              <Dice5 size={17} />
+              {library ? '从收藏抽一部' : '抽一部'}
+            </button>
+            {!library &&
+              (
+                [
+                  ['轻松', Smile],
+                  ['烧脑', Puzzle],
+                  ['治愈', Leaf],
+                ] as const
+              ).map(([name, Icon]) => (
+                <button
+                  key={name}
+                  onClick={() => setPool(name)}
+                  aria-label={'抽一部' + name + '的影片'}
+                  className='inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-slate-950/25 px-2.5 py-2 text-xs font-medium backdrop-blur-sm transition-colors hover:bg-white/20 sm:px-3.5 sm:text-sm'
+                >
+                  <Icon size={15} className='mood-icon' />
+                  {name}
+                </button>
+              ))}
+          </div>
         </section>
-        {library && <FavoriteLibrary />}
+        {pool && (
+          <FilmDraw
+            initial={pool}
+            feed={feed}
+            favorites={favorites ?? {}}
+            records={records ?? {}}
+            onClose={() => setPool(undefined)}
+          />
+        )}
+        {library && (
+          <FavoriteLibrary favorites={favorites} records={records ?? {}} />
+        )}
         <div hidden={library}>
-          <ContinueWatching />
-          <DiscoverRow category='movie' />
-          <DiscoverRow category='tv' />
-          <DiscoverRow category='show' />
+          <ContinueWatching records={records} />
+          {(['movie', 'tv', 'show'] as const).map((category) => (
+            <DiscoverRow
+              key={category}
+              category={category}
+              items={feed[category]}
+              onLoad={updateFeed}
+            />
+          ))}
         </div>
       </div>
       {announcement && showAnnouncement && (

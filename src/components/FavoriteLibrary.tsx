@@ -2,40 +2,31 @@
 
 import { Bookmark, Trash2 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
-import {
-  clearAllFavorites,
-  Favorite,
-  getAllFavorites,
-  getAllPlayRecords,
-  PlayRecord,
-  subscribeToDataUpdates,
-} from '@/lib/db.client';
+import { clearAllFavorites, Favorite, PlayRecord } from '@/lib/db.client';
 
 import VideoCard from './VideoCard';
 
-export default function FavoriteLibrary() {
-  const [favorites, setFavorites] = useState<Record<string, Favorite>>();
-  const [records, setRecords] = useState<Record<string, PlayRecord>>({});
+function watchState(record?: PlayRecord) {
+  if (!record) return '想看';
+  return record.total_time > 0 &&
+    record.index >= record.total_episodes &&
+    record.play_time / record.total_time >= 0.95
+    ? '已看完'
+    : '在看';
+}
+
+export default function FavoriteLibrary({
+  favorites,
+  records,
+}: {
+  favorites?: Record<string, Favorite>;
+  records: Record<string, PlayRecord>;
+}) {
+  const [status, setStatus] = useState('全部');
   const [filter, setFilter] = useState('');
   const [order, setOrder] = useState('recent');
-  useEffect(() => {
-    const stopFavorites = subscribeToDataUpdates<Record<string, Favorite>>(
-      'favoritesUpdated',
-      setFavorites
-    );
-    const stopRecords = subscribeToDataUpdates<Record<string, PlayRecord>>(
-      'playRecordsUpdated',
-      setRecords
-    );
-    getAllFavorites().then(setFavorites);
-    getAllPlayRecords().then(setRecords);
-    return () => {
-      stopFavorites();
-      stopRecords();
-    };
-  }, []);
   if (!favorites) return <p role='status'>正在加载收藏…</p>;
   const all = Object.entries(favorites);
   if (!all.length)
@@ -48,13 +39,14 @@ export default function FavoriteLibrary() {
         </Link>
       </div>
     );
-  const list = all
-    .filter(([, f]) =>
-      [f.title, f.source_name, f.year]
-        .join(' ')
-        .toLowerCase()
-        .includes(filter.trim().toLowerCase())
-    )
+  const matched = all.filter(([, f]) =>
+    [f.title, f.source_name, f.year]
+      .join(' ')
+      .toLowerCase()
+      .includes(filter.trim().toLowerCase())
+  );
+  const list = matched
+    .filter(([key]) => status === '全部' || watchState(records[key]) === status)
     .sort(([, a], [, b]) =>
       order === 'recent'
         ? b.save_time - a.save_time
@@ -62,6 +54,24 @@ export default function FavoriteLibrary() {
     );
   return (
     <section>
+      <div className='mb-4 flex flex-wrap items-center gap-1 text-sm'>
+        {['全部', '想看', '在看', '已看完'].map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setStatus(tab)}
+            aria-pressed={status === tab}
+            className='rounded-xl px-2.5 py-2 font-medium aria-pressed:bg-teal-700 aria-pressed:text-white sm:px-4'
+          >
+            {tab}{' '}
+            <span className='text-xs opacity-75'>
+              {tab === '全部'
+                ? matched.length
+                : matched.filter(([key]) => watchState(records[key]) === tab)
+                    .length}
+            </span>
+          </button>
+        ))}
+      </div>
       <div className='mb-6 flex flex-wrap items-center gap-3 text-sm'>
         <input
           aria-label='筛选收藏'
@@ -94,9 +104,10 @@ export default function FavoriteLibrary() {
         </button>
       </div>
       {!list.length && <p className='text-center'>没有匹配的收藏</p>}
-      <div className='grid grid-cols-3 gap-x-3 gap-y-16 sm:grid-cols-[repeat(auto-fill,_minmax(10rem,_1fr))] sm:gap-x-6'>
+      <div className='grid grid-cols-3 gap-x-3 gap-y-8 sm:grid-cols-[repeat(auto-fill,_minmax(10rem,_1fr))] sm:gap-x-6'>
         {list.map(([key, f]) => {
           const split = key.indexOf('+');
+          const record = records[key];
           return (
             <VideoCard
               key={key}
@@ -109,7 +120,12 @@ export default function FavoriteLibrary() {
               poster={f.cover}
               episodes={f.total_episodes}
               source_name={f.source_name}
-              currentEpisode={records[key]?.index}
+              progress={
+                record?.total_time
+                  ? (record.play_time / record.total_time) * 100
+                  : 0
+              }
+              currentEpisode={record?.index}
               type={f.total_episodes > 1 ? 'tv' : ''}
             />
           );

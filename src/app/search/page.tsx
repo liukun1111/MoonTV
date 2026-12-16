@@ -26,6 +26,9 @@ function SearchPageClient() {
 
   const router = useRouter();
   const searchParams = useSearchParams();
+  const query = searchParams.get('q')?.trim() || '';
+  const [retry, setRetry] = useState(0);
+  const [failed, setFailed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showResults, setShowResults] = useState(false);
@@ -62,10 +65,10 @@ function SearchPageClient() {
       // 优先排序：标题与搜索词完全一致的排在前面
       const aExactMatch = a[1][0].title
         .replaceAll(' ', '')
-        .includes(searchQuery.trim().replaceAll(' ', ''));
+        .includes(query.replaceAll(' ', ''));
       const bExactMatch = b[1][0].title
         .replaceAll(' ', '')
-        .includes(searchQuery.trim().replaceAll(' ', ''));
+        .includes(query.replaceAll(' ', ''));
 
       if (aExactMatch && !bExactMatch) return -1;
       if (!aExactMatch && bExactMatch) return 1;
@@ -90,7 +93,7 @@ function SearchPageClient() {
         }
       }
     });
-  }, [searchResults]);
+  }, [searchResults, query]);
 
   useEffect(() => {
     // 无搜索参数时聚焦搜索框
@@ -112,33 +115,17 @@ function SearchPageClient() {
       return document.body.scrollTop || 0;
     };
 
-    // 使用 requestAnimationFrame 持续检测滚动位置
-    let isRunning = false;
-    const checkScrollPosition = () => {
-      if (!isRunning) return;
-
-      const scrollTop = getScrollTop();
-      const shouldShow = scrollTop > 300;
-      setShowBackToTop(shouldShow);
-
-      requestAnimationFrame(checkScrollPosition);
-    };
-
-    // 启动持续检测
-    isRunning = true;
-    checkScrollPosition();
-
     // 监听 body 元素的滚动事件
     const handleScroll = () => {
       const scrollTop = getScrollTop();
       setShowBackToTop(scrollTop > 300);
     };
 
+    handleScroll();
     document.body.addEventListener('scroll', handleScroll, { passive: true });
 
     return () => {
       unsubscribe();
-      isRunning = false; // 停止 requestAnimationFrame 循环
 
       // 移除 body 滚动事件监听器
       document.body.removeEventListener('scroll', handleScroll);
@@ -146,26 +133,33 @@ function SearchPageClient() {
   }, []);
 
   useEffect(() => {
-    // 当搜索参数变化时更新搜索状态
-    const query = searchParams.get('q');
-    if (query) {
-      setSearchQuery(query);
-      fetchSearchResults(query);
-
-      // 保存到搜索历史 (事件监听会自动更新界面)
-      addSearchHistory(query);
-    } else {
+    setSearchQuery(query);
+    if (!query) {
+      setIsLoading(false);
       setShowResults(false);
+      return;
     }
-  }, [searchParams]);
+    const controller = new AbortController();
+    fetchSearchResults(query, controller.signal);
+    return () => controller.abort();
+  }, [query, retry]);
 
-  const fetchSearchResults = async (query: string) => {
+  useEffect(() => {
+    if (query) addSearchHistory(query).catch(() => undefined);
+  }, [query]);
+
+  const fetchSearchResults = async (query: string, signal: AbortSignal) => {
+    setFailed(false);
+    setShowResults(true);
     try {
       setIsLoading(true);
       const response = await fetch(
-        `/api/search?q=${encodeURIComponent(query.trim())}`
+        `/api/search?q=${encodeURIComponent(query.trim())}`,
+        { signal }
       );
+      if (!response.ok) throw new Error();
       const data = await response.json();
+      if (signal.aborted) return;
       let results = data.results;
       if (
         typeof window !== 'undefined' &&
@@ -203,11 +197,12 @@ function SearchPageClient() {
           }
         })
       );
-      setShowResults(true);
-    } catch (error) {
+    } catch {
+      if (signal.aborted) return;
+      setFailed(true);
       setSearchResults([]);
     } finally {
-      setIsLoading(false);
+      if (!signal.aborted) setIsLoading(false);
     }
   };
 
@@ -216,17 +211,8 @@ function SearchPageClient() {
     const trimmed = searchQuery.trim().replace(/\s+/g, ' ');
     if (!trimmed) return;
 
-    // 回显搜索框
-    setSearchQuery(trimmed);
-    setIsLoading(true);
-    setShowResults(true);
-
-    router.push(`/search?q=${encodeURIComponent(trimmed)}`);
-    // 直接发请求
-    fetchSearchResults(trimmed);
-
-    // 保存到搜索历史 (事件监听会自动更新界面)
-    addSearchHistory(trimmed);
+    if (trimmed === query) setRetry((value) => value + 1);
+    else router.push(`/search?q=${encodeURIComponent(trimmed)}`);
   };
 
   // 返回顶部功能
@@ -247,18 +233,25 @@ function SearchPageClient() {
     <PageLayout activePath='/search'>
       <div className='px-4 sm:px-10 py-4 sm:py-8 overflow-visible mb-10'>
         {/* 搜索框 */}
-        <div className='mb-8'>
+        <div className='mb-8 md:pt-9'>
           <form onSubmit={handleSearch} className='max-w-2xl mx-auto'>
             <div className='relative'>
               <Search className='absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-gray-500' />
               <input
                 id='searchInput'
+                aria-label='搜索影片'
                 type='text'
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder='搜索电影、电视剧...'
-                className='w-full h-12 rounded-lg bg-gray-50/80 py-3 pl-10 pr-4 text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-400 focus:bg-white border border-gray-200/50 shadow-sm dark:bg-gray-800 dark:text-gray-300 dark:placeholder-gray-500 dark:focus:bg-gray-700 dark:border-gray-700'
+                className='w-full h-12 rounded-2xl bg-white py-3 pl-10 pr-20 text-base text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white border border-gray-200/50 shadow-sm dark:bg-gray-800 dark:text-gray-300 dark:placeholder-gray-500 dark:focus:bg-gray-700 dark:border-gray-700'
               />
+              <button
+                disabled={!searchQuery.trim()}
+                className='absolute right-1.5 top-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50'
+              >
+                搜索
+              </button>
             </div>
           </form>
         </div>
@@ -268,6 +261,16 @@ function SearchPageClient() {
           {isLoading ? (
             <div className='flex justify-center items-center h-40'>
               <div className='animate-spin rounded-full h-8 w-8 border-b-2 border-green-500'></div>
+            </div>
+          ) : failed && showResults ? (
+            <div role='alert' className='text-center text-sm'>
+              搜索暂时不可用{' '}
+              <button
+                onClick={() => setRetry((n) => n + 1)}
+                className='p-2 text-teal-700 dark:text-teal-300'
+              >
+                重试
+              </button>
             </div>
           ) : showResults ? (
             <section className='mb-12'>
@@ -297,7 +300,7 @@ function SearchPageClient() {
               </div>
               <div
                 key={`search-results-${viewMode}`}
-                className='justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'
+                className='justify-start grid grid-cols-3 gap-x-2 gap-y-8 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'
               >
                 {viewMode === 'agg'
                   ? aggregatedResults.map(([mapKey, group]) => {
@@ -306,11 +309,7 @@ function SearchPageClient() {
                           <VideoCard
                             from='search'
                             items={group}
-                            query={
-                              searchQuery.trim() !== group[0].title
-                                ? searchQuery.trim()
-                                : ''
-                            }
+                            query={query !== group[0].title ? query : ''}
                           />
                         </div>
                       );
@@ -322,17 +321,13 @@ function SearchPageClient() {
                       >
                         <VideoCard
                           id={item.id}
-                          title={item.title + ' ' + item.type_name}
+                          title={item.title}
                           poster={item.poster}
                           episodes={item.episodes.length}
                           source={item.source}
                           source_name={item.source_name}
                           douban_id={item.douban_id?.toString()}
-                          query={
-                            searchQuery.trim() !== item.title
-                              ? searchQuery.trim()
-                              : ''
-                          }
+                          query={query !== item.title ? query : ''}
                           year={item.year}
                           from='search'
                           type={item.episodes.length > 1 ? 'tv' : 'movie'}

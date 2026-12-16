@@ -180,3 +180,51 @@ div[data-media-provider] video {
     display: none !important;
   }
 }
+
+.draw-ticket {
+  border-radius: 1rem;
+  mask: radial-gradient(circle 9px at 0 50%, transparent 95%, black),
+    radial-gradient(circle 9px at 100% 50%, transparent 95%, black);
+  mask-composite: intersect;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .moon-trail {
+    position: absolute;
+    z-index: -1;
+    width: 90px;
+    height: 2px;
+    top: 5%;
+    right: 28%;
+    border-radius: 100%;
+    background: linear-gradient(to right, #fff4d6, transparent);
+    animation: meteor 10s 1.2s infinite ease-in both;
+  }
+  @keyframes meteor {
+    0% {
+      opacity: 0;
+      transform: translate(80px, -36px) rotate(-25deg);
+    }
+    3% {
+      opacity: 0.85;
+    }
+    13%,
+    100% {
+      opacity: 0;
+      transform: translate(-170px, 80px) rotate(-25deg);
+    }
+  }
+  .draw-ticket {
+    animation: reveal-ticket 0.26s ease-out;
+  }
+  @keyframes reveal-ticket {
+    from {
+      opacity: 0;
+      transform: translateY(-8px) rotate(-2deg);
+    }
+  }
+}
+@media (max-width: 374px) {
+  .mood-icon {
+    display: none;
+  }
+}
