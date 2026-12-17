@@ -1,8 +1,10 @@
 import Image from 'next/image';
 import { useId, useState } from 'react';
 
+import { processImageUrl } from '@/lib/proxy';
 import { curated } from '@/lib/screening';
-import { processImageUrl } from '@/lib/utils';
+
+import { useProxyUrl } from './SiteProvider';
 
 // 无封面时的原创矢量插画，使用片名确定配色，切换页面不会闪烁换色。
 const designs = [
@@ -242,18 +244,21 @@ export default function Poster({
   showTitle?: boolean;
 }) {
   const [failed, setFailed] = useState('');
-  const url = src && processImageUrl(src);
+  const prefix = useProxyUrl('image');
+  const url = src && processImageUrl(src, prefix);
   if (!url || failed === url)
     return (
       <IllustratedPoster title={title} year={year} showTitle={showTitle} />
     );
   return (
     <Image
+      key={url}
       src={url}
       alt={title}
       fill
       className='object-cover'
       referrerPolicy='no-referrer'
+      onLoad={() => setFailed('')}
       onError={() => setFailed(url)}
     />
   );

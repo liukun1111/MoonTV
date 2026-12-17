@@ -9,6 +9,7 @@ import { categories, Category, curated } from '@/lib/screening';
 import { DoubanItem } from '@/lib/types';
 
 import ScrollableRow from './ScrollableRow';
+import { useProxyUrl } from './SiteProvider';
 import VideoCard from './VideoCard';
 
 export default function DiscoverRow({
@@ -23,6 +24,7 @@ export default function DiscoverRow({
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const section = categories[category];
+  const proxy = useProxyUrl('douban');
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -43,7 +45,7 @@ export default function DiscoverRow({
     return () => {
       active = false;
     };
-  }, [category, section, attempt, onLoad]);
+  }, [category, section, attempt, onLoad, proxy]);
   const fallback = items?.length === 0;
   const list = fallback
     ? curated

@@ -1,5 +1,5 @@
+import { getProxyUrl } from './proxy';
 import { DoubanItem, DoubanResult } from './types';
-import { getDoubanProxyUrl } from './utils';
 
 interface DoubanCategoriesParams {
   quiet?: boolean;
@@ -37,7 +37,7 @@ async function fetchWithTimeout(
   const timeoutId = setTimeout(() => controller.abort(), 10000); // 10秒超时
 
   // 检查是否使用代理
-  const proxyUrl = getDoubanProxyUrl();
+  const proxyUrl = getProxyUrl('douban');
   const finalUrl = proxyUrl ? `${proxyUrl}${encodeURIComponent(url)}` : url;
 
   const fetchOptions: RequestInit = {
@@ -66,7 +66,7 @@ async function fetchWithTimeout(
  * 检查是否应该使用客户端获取豆瓣数据
  */
 export function shouldUseDoubanClient(): boolean {
-  return getDoubanProxyUrl() !== null;
+  return getProxyUrl('douban') !== null;
 }
 
 /**

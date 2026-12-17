@@ -13,10 +13,13 @@ import DoubanCardSkeleton from '@/components/DoubanCardSkeleton';
 import DoubanCustomSelector from '@/components/DoubanCustomSelector';
 import DoubanSelector from '@/components/DoubanSelector';
 import PageLayout from '@/components/PageLayout';
+import { useProxyUrl } from '@/components/SiteProvider';
 import VideoCard from '@/components/VideoCard';
 
 function DoubanPageClient() {
   const searchParams = useSearchParams();
+  const proxy = useProxyUrl('douban');
+  const generation = useRef(0);
   const [doubanData, setDoubanData] = useState<DoubanItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
@@ -150,6 +153,7 @@ function DoubanPageClient() {
 
   // 防抖的数据加载函数
   const loadInitialData = useCallback(async () => {
+    const request = generation.current;
     try {
       setLoading(true);
       let data: DoubanResult;
@@ -175,15 +179,18 @@ function DoubanPageClient() {
         data = await getDoubanCategories(getRequestParams(0));
       }
 
+      if (request !== generation.current) return;
       if (data.code === 200) {
         setDoubanData(data.list);
         setHasMore(data.list.length === 25);
-        setLoading(false);
       } else {
         throw new Error(data.message || '获取数据失败');
       }
     } catch (err) {
       console.error(err);
+      if (request === generation.current) setHasMore(false);
+    } finally {
+      if (request === generation.current) setLoading(false);
     }
   }, [
     type,
@@ -200,6 +207,9 @@ function DoubanPageClient() {
       return;
     }
 
+    // 切换代理或分类后，旧请求不应覆盖新片单。
+    generation.current++;
+    setLoading(true);
     // 重置页面状态
     setDoubanData([]);
     setCurrentPage(0);
@@ -228,11 +238,13 @@ function DoubanPageClient() {
     primarySelection,
     secondarySelection,
     loadInitialData,
+    proxy,
   ]);
 
   // 单独处理 currentPage 变化（加载更多）
   useEffect(() => {
     if (currentPage > 0) {
+      const request = generation.current;
       const fetchMoreData = async () => {
         try {
           setIsLoadingMore(true);
@@ -262,6 +274,7 @@ function DoubanPageClient() {
             );
           }
 
+          if (request !== generation.current) return;
           if (data.code === 200) {
             setDoubanData((prev) => [...prev, ...data.list]);
             setHasMore(data.list.length === 25);
@@ -271,7 +284,7 @@ function DoubanPageClient() {
         } catch (err) {
           console.error(err);
         } finally {
-          setIsLoadingMore(false);
+          if (request === generation.current) setIsLoadingMore(false);
         }
       };
 

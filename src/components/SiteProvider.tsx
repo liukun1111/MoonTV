@@ -1,6 +1,32 @@
 'use client';
 
-import { createContext, ReactNode, useContext } from 'react';
+import {
+  createContext,
+  ReactNode,
+  useContext,
+  useSyncExternalStore,
+} from 'react';
+
+import { getProxyUrl, ProxyKind } from '@/lib/proxy';
+
+const ProxyContext = createContext<Record<ProxyKind, string | null>>({
+  image: null,
+  douban: null,
+});
+
+export const useProxyUrl = (kind: ProxyKind) => useContext(ProxyContext)[kind];
+
+function subscribe(notify: () => void) {
+  window.addEventListener('proxychange', notify);
+  window.addEventListener('storage', notify);
+  return () => {
+    window.removeEventListener('proxychange', notify);
+    window.removeEventListener('storage', notify);
+  };
+}
+
+const getImage = () => getProxyUrl('image');
+const getDouban = () => getProxyUrl('douban');
 
 const SiteContext = createContext<{ siteName: string; announcement?: string }>({
   // 默认值
@@ -20,9 +46,15 @@ export function SiteProvider({
   siteName: string;
   announcement?: string;
 }) {
+  // 整页共享订阅，避免为每张海报重复读取本地设置。
+  const image = useSyncExternalStore(subscribe, getImage, () => null);
+  // 片单只在客户端请求。首次挂载即使用本地线路，避免多请求一轮。
+  const douban = useSyncExternalStore(subscribe, getDouban, getDouban);
   return (
     <SiteContext.Provider value={{ siteName, announcement }}>
-      {children}
+      <ProxyContext.Provider value={{ image, douban }}>
+        {children}
+      </ProxyContext.Provider>
     </SiteContext.Provider>
   );
 }
