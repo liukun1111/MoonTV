@@ -13,6 +13,7 @@ import { processImageUrl } from '@/lib/proxy';
 import { SearchResult } from '@/lib/types';
 import { getVideoResolutionFromM3u8 } from '@/lib/utils';
 
+import { useSection } from './SectionContext';
 import { useProxyUrl } from './SiteProvider';
 
 // 定义视频信息类型
@@ -62,6 +63,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
   sourceSearchError = null,
   precomputedVideoInfo,
 }) => {
+  const { adult } = useSection();
   const router = useRouter();
   const imagePrefix = useProxyUrl('image');
   const pageCount = Math.ceil(totalEpisodes / episodesPerPage);
@@ -612,7 +614,9 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
                     onClick={() => {
                       if (videoTitle) {
                         router.push(
-                          `/search?q=${encodeURIComponent(videoTitle)}`
+                          `${
+                            adult ? '/adult' : '/search'
+                          }?q=${encodeURIComponent(videoTitle)}`
                         );
                       }
                     }}

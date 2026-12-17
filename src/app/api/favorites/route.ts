@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { getActiveAccount } from '@/lib/account';
 import { db } from '@/lib/db';
+import { getSection, unavailable } from '@/lib/section.server';
 import { Favorite } from '@/lib/types';
 
 export const runtime = 'edge';
@@ -18,6 +19,8 @@ export const runtime = 'edge';
 export async function GET(request: NextRequest) {
   try {
     // 从 cookie 获取用户信息
+    const section = await getSection(request);
+    if (!section) return unavailable();
     const authInfo = await getActiveAccount(request);
     if (!authInfo || !authInfo.username) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -28,7 +31,8 @@ export async function GET(request: NextRequest) {
 
     // 查询单条收藏
     if (key) {
-      const [source, id] = key.split('+');
+      const [raw, id] = key.split('+');
+      const source = section.source(raw);
       if (!source || !id) {
         return NextResponse.json(
           { error: 'Invalid key format' },
@@ -36,12 +40,16 @@ export async function GET(request: NextRequest) {
         );
       }
       const fav = await db.getFavorite(authInfo.username, source, id);
-      return NextResponse.json(fav, { status: 200 });
+      return NextResponse.json(fav, {
+        headers: { 'Cache-Control': 'private, no-store' },
+      });
     }
 
     // 查询全部收藏
     const favorites = await db.getAllFavorites(authInfo.username);
-    return NextResponse.json(favorites, { status: 200 });
+    return NextResponse.json(section.entries(favorites), {
+      headers: { 'Cache-Control': 'private, no-store' },
+    });
   } catch (err) {
     console.error('获取收藏失败', err);
     return NextResponse.json(
@@ -58,6 +66,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     // 从 cookie 获取用户信息
+    const section = await getSection(request);
+    if (!section) return unavailable();
     const authInfo = await getActiveAccount(request);
     if (!authInfo || !authInfo.username) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -81,7 +91,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const [source, id] = key.split('+');
+    const [raw, id] = key.split('+');
+    const source = section.source(raw);
     if (!source || !id) {
       return NextResponse.json(
         { error: 'Invalid key format' },
@@ -115,6 +126,8 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     // 从 cookie 获取用户信息
+    const section = await getSection(request);
+    if (!section) return unavailable();
     const authInfo = await getActiveAccount(request);
     if (!authInfo || !authInfo.username) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -126,7 +139,8 @@ export async function DELETE(request: NextRequest) {
 
     if (key) {
       // 删除单条
-      const [source, id] = key.split('+');
+      const [raw, id] = key.split('+');
+      const source = section.source(raw);
       if (!source || !id) {
         return NextResponse.json(
           { error: 'Invalid key format' },
@@ -138,9 +152,9 @@ export async function DELETE(request: NextRequest) {
       // 清空全部
       const all = await db.getAllFavorites(username);
       await Promise.all(
-        Object.keys(all).map(async (k) => {
+        Object.keys(section.entries(all)).map(async (k) => {
           const [s, i] = k.split('+');
-          if (s && i) await db.deleteFavorite(username, s, i);
+          if (s && i) await db.deleteFavorite(username, section.source(s), i);
         })
       );
     }

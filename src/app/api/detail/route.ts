@@ -2,10 +2,15 @@ import { NextResponse } from 'next/server';
 
 import { getAvailableApiSites, getCacheTime } from '@/lib/config';
 import { getDetailFromApi } from '@/lib/downstream';
+import { getSection, resultHeaders, unavailable } from '@/lib/section.server';
+import { isAdult } from '@/lib/yellow';
 
 export const runtime = 'edge';
 
 export async function GET(request: Request) {
+  const section = await getSection(request);
+  if (!section) return unavailable();
+  const { adult } = section;
   const { searchParams } = new URL(request.url);
   const id = searchParams.get('id');
   const sourceCode = searchParams.get('source');
@@ -27,14 +32,12 @@ export async function GET(request: Request) {
     }
 
     const result = await getDetailFromApi(apiSite, id);
+    if (isAdult(result) !== adult)
+      return NextResponse.json({ error: '未找到结果' }, { status: 404 });
     const cacheTime = await getCacheTime();
 
     return NextResponse.json(result, {
-      headers: {
-        'Cache-Control': `public, max-age=${cacheTime}, s-maxage=${cacheTime}`,
-        'CDN-Cache-Control': `public, s-maxage=${cacheTime}`,
-        'Vercel-CDN-Cache-Control': `public, s-maxage=${cacheTime}`,
-      },
+      headers: resultHeaders(adult, cacheTime),
     });
   } catch (error) {
     return NextResponse.json(

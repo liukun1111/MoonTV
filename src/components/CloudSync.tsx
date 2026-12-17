@@ -4,9 +4,12 @@ import { Cloud, CloudOff, HardDrive, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getAuthInfoFromBrowserCookie } from '@/lib/auth';
-import { refreshAllCache } from '@/lib/db.client';
+
+import { useSection } from '@/components/SectionContext';
 
 export default function CloudSync() {
+  const { library } = useSection();
+  const { refreshAllCache } = library;
   const [state, setState] = useState<
     'init' | 'local' | 'busy' | 'ok' | 'error'
   >('init');
@@ -31,7 +34,7 @@ export default function CloudSync() {
     } finally {
       busy.current = false;
     }
-  }, []);
+  }, [refreshAllCache]);
   useEffect(() => {
     const account = getAuthInfoFromBrowserCookie()?.username;
     if (!account) {

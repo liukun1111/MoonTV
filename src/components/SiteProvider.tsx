@@ -28,7 +28,11 @@ function subscribe(notify: () => void) {
 const getImage = () => getProxyUrl('image');
 const getDouban = () => getProxyUrl('douban');
 
-const SiteContext = createContext<{ siteName: string; announcement?: string }>({
+const SiteContext = createContext<{
+  siteName: string;
+  announcement?: string;
+  adultEnabled?: boolean;
+}>({
   // 默认值
   siteName: 'MoonTV',
   announcement:
@@ -41,17 +45,19 @@ export function SiteProvider({
   children,
   siteName,
   announcement,
+  adultEnabled = false,
 }: {
   children: ReactNode;
   siteName: string;
   announcement?: string;
+  adultEnabled?: boolean;
 }) {
   // 整页共享订阅，避免为每张海报重复读取本地设置。
   const image = useSyncExternalStore(subscribe, getImage, () => null);
   // 片单只在客户端请求。首次挂载即使用本地线路，避免多请求一轮。
   const douban = useSyncExternalStore(subscribe, getDouban, getDouban);
   return (
-    <SiteContext.Provider value={{ siteName, announcement }}>
+    <SiteContext.Provider value={{ siteName, announcement, adultEnabled }}>
       <ProxyContext.Provider value={{ image, douban }}>
         {children}
       </ProxyContext.Provider>

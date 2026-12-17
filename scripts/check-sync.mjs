@@ -90,6 +90,50 @@ for (const [path, body] of Object.entries({
     assert.deepEqual(actual[key], body.favorite || body.record || body.config);
   assert.deepEqual(await read(outsider), path === 'searchhistory' ? [] : {});
 }
+if (process.env.NEXT_PUBLIC_DISABLE_YELLOW_FILTER === 'true') {
+  const read = async (path, cookie = second) =>
+    (await request(path, cookie)).json();
+  const remove = async (path) => {
+    const res = await fetch(new URL('/api/' + path, base), {
+      method: 'DELETE',
+      headers: { cookie: first },
+    });
+    assert.equal(res.status, 200, path);
+  };
+  for (const [path, body] of Object.entries({
+    favorites: { key, favorite: { ...favorite, title: '分区样片' } },
+    playrecords: { key, record: { ...record, title: '分区样片' } },
+    skipconfigs: { key, config: { ...config, intro_time: 20 } },
+  })) {
+    const scoped = path + '?scope=adult';
+    const original = await read(path);
+    const separate = body.favorite || body.record || body.config;
+    assert.deepEqual(await read(scoped), {});
+    await request(scoped, first, body);
+    assert.deepEqual(await read(scoped), { [key]: separate });
+    assert.deepEqual(await read(scoped, outsider), {});
+    assert.deepEqual(await read(path), original);
+    if (path !== 'skipconfigs') {
+      await remove(path);
+      assert.deepEqual(await read(path), {});
+      assert.deepEqual(await read(scoped), { [key]: separate });
+      await request(path, first, {
+        key,
+        [path === 'favorites' ? 'favorite' : 'record']: original[key],
+      });
+    }
+    await remove(
+      path === 'skipconfigs'
+        ? scoped + '&key=' + encodeURIComponent(key)
+        : scoped
+    );
+    assert.deepEqual(await read(scoped), {});
+    assert.deepEqual(await read(path), original);
+  }
+  console.log(
+    'PASS separate libraries, same source and id, selective clearing and account isolation'
+  );
+}
 const logout = await request('logout', second, {});
 assert.ok(logout.headers.getSetCookie().some((c) => c.startsWith('session=;')));
 console.log(

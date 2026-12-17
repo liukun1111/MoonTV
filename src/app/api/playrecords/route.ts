@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { getActiveAccount } from '@/lib/account';
 import { db } from '@/lib/db';
+import { getSection, unavailable } from '@/lib/section.server';
 import { PlayRecord } from '@/lib/types';
 
 export const runtime = 'edge';
@@ -11,13 +12,17 @@ export const runtime = 'edge';
 export async function GET(request: NextRequest) {
   try {
     // 从 cookie 获取用户信息
+    const section = await getSection(request);
+    if (!section) return unavailable();
     const authInfo = await getActiveAccount(request);
     if (!authInfo || !authInfo.username) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const records = await db.getAllPlayRecords(authInfo.username);
-    return NextResponse.json(records, { status: 200 });
+    return NextResponse.json(section.entries(records), {
+      headers: { 'Cache-Control': 'private, no-store' },
+    });
   } catch (err) {
     console.error('获取播放记录失败', err);
     return NextResponse.json(
@@ -30,6 +35,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     // 从 cookie 获取用户信息
+    const section = await getSection(request);
+    if (!section) return unavailable();
     const authInfo = await getActiveAccount(request);
     if (!authInfo || !authInfo.username) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -54,7 +61,8 @@ export async function POST(request: NextRequest) {
     }
 
     // 从key中解析source和id
-    const [source, id] = key.split('+');
+    const [raw, id] = key.split('+');
+    const source = section.source(raw);
     if (!source || !id) {
       return NextResponse.json(
         { error: 'Invalid key format' },
@@ -82,6 +90,8 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     // 从 cookie 获取用户信息
+    const section = await getSection(request);
+    if (!section) return unavailable();
     const authInfo = await getActiveAccount(request);
     if (!authInfo || !authInfo.username) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -93,7 +103,8 @@ export async function DELETE(request: NextRequest) {
 
     if (key) {
       // 如果提供了 key，删除单条播放记录
-      const [source, id] = key.split('+');
+      const [raw, id] = key.split('+');
+      const source = section.source(raw);
       if (!source || !id) {
         return NextResponse.json(
           { error: 'Invalid key format' },
@@ -107,9 +118,9 @@ export async function DELETE(request: NextRequest) {
       // 目前 DbManager 没有对应方法，这里直接遍历删除
       const all = await db.getAllPlayRecords(username);
       await Promise.all(
-        Object.keys(all).map(async (k) => {
+        Object.keys(section.entries(all)).map(async (k) => {
           const [s, i] = k.split('+');
-          if (s && i) await db.deletePlayRecord(username, s, i);
+          if (s && i) await db.deletePlayRecord(username, section.source(s), i);
         })
       );
     }

@@ -4,17 +4,11 @@ import { CheckCircle, Heart, Link, PlayCircleIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
-import {
-  deleteFavorite,
-  deletePlayRecord,
-  generateStorageKey,
-  isFavorited,
-  saveFavorite,
-  subscribeToDataUpdates,
-} from '@/lib/db.client';
+import { generateStorageKey } from '@/lib/db.client';
 import { SearchResult } from '@/lib/types';
 
 import Poster from '@/components/Poster';
+import { useSection } from '@/components/SectionContext';
 
 interface VideoCardProps {
   id?: string;
@@ -53,6 +47,14 @@ export default function VideoCard({
   items,
   type = '',
 }: VideoCardProps) {
+  const { adult, library } = useSection();
+  const {
+    deleteFavorite,
+    deletePlayRecord,
+    isFavorited,
+    saveFavorite,
+    subscribeToDataUpdates,
+  } = library;
   const router = useRouter();
   const [favorited, setFavorited] = useState(false);
 
@@ -136,7 +138,7 @@ export default function VideoCard({
     );
 
     return unsubscribe;
-  }, [from, actualSource, actualId]);
+  }, [from, actualSource, actualId, isFavorited, subscribeToDataUpdates]);
 
   const handleToggleFavorite = useCallback(
     async (e: React.MouseEvent) => {
@@ -152,10 +154,10 @@ export default function VideoCard({
           // 如果未收藏，添加收藏
           await saveFavorite(actualSource, actualId, {
             title: actualTitle,
-            source_name: source_name || '',
+            source_name: source_name || aggregateData?.first.source_name || '',
             year: actualYear || '',
             cover: actualPoster,
-            search_title: actualQuery || actualTitle,
+            search_title: adult ? actualTitle : actualQuery || actualTitle,
             total_episodes: actualEpisodes ?? 1,
             save_time: Date.now(),
           });
@@ -171,11 +173,15 @@ export default function VideoCard({
       actualId,
       actualTitle,
       source_name,
+      aggregateData,
+      adult,
       actualYear,
       actualPoster,
       actualQuery,
       actualEpisodes,
       favorited,
+      deleteFavorite,
+      saveFavorite,
     ]
   );
 
@@ -191,7 +197,7 @@ export default function VideoCard({
         throw new Error('删除播放记录失败');
       }
     },
-    [from, actualSource, actualId, onDelete]
+    [from, actualSource, actualId, onDelete, deletePlayRecord]
   );
 
   const handleClick = useCallback(() => {
@@ -203,7 +209,9 @@ export default function VideoCard({
       );
     } else if (actualSource && actualId) {
       router.push(
-        `/play?source=${actualSource}&id=${actualId}&title=${encodeURIComponent(
+        `${adult ? '/adult' : ''}/play?source=${encodeURIComponent(
+          actualSource
+        )}&id=${encodeURIComponent(actualId)}&title=${encodeURIComponent(
           actualTitle
         )}${actualYear ? `&year=${actualYear}` : ''}${
           isAggregate ? '&prefer=true' : ''
@@ -222,6 +230,7 @@ export default function VideoCard({
     isAggregate,
     actualQuery,
     actualSearchType,
+    adult,
   ]);
 
   const config = useMemo(() => {
@@ -250,7 +259,7 @@ export default function VideoCard({
         showPlayButton: true,
         showHeart: !isAggregate,
         showCheckCircle: false,
-        showDoubanLink: !!actualDoubanId,
+        showDoubanLink: !adult && !!actualDoubanId,
         showRating: false,
       },
       douban: {
@@ -264,7 +273,7 @@ export default function VideoCard({
       },
     };
     return configs[from] || configs.search;
-  }, [from, isAggregate, actualDoubanId, rate, progress]);
+  }, [from, isAggregate, actualDoubanId, rate, progress, adult]);
 
   return (
     <div className='group relative w-full rounded-lg bg-transparent cursor-pointer transition-all duration-300 ease-in-out motion-safe:hover:-translate-y-1 hover:z-10'>

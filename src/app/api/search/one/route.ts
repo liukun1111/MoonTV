@@ -2,12 +2,16 @@ import { NextResponse } from 'next/server';
 
 import { getCacheTime, getConfig } from '@/lib/config';
 import { searchFromApi } from '@/lib/downstream';
-import { yellowWords } from '@/lib/yellow';
+import { getSection, resultHeaders, unavailable } from '@/lib/section.server';
+import { isAdult } from '@/lib/yellow';
 
 export const runtime = 'edge';
 
 // OrionTV 兼容接口
 export async function GET(request: Request) {
+  const section = await getSection(request);
+  if (!section) return unavailable();
+  const { adult } = section;
   const { searchParams } = new URL(request.url);
   const query = searchParams.get('q');
   const resourceId = searchParams.get('resourceId');
@@ -17,11 +21,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       { result: null, error: '缺少必要参数: q 或 resourceId' },
       {
-        headers: {
-          'Cache-Control': `public, max-age=${cacheTime}, s-maxage=${cacheTime}`,
-          'CDN-Cache-Control': `public, s-maxage=${cacheTime}`,
-          'Vercel-CDN-Cache-Control': `public, s-maxage=${cacheTime}`,
-        },
+        headers: resultHeaders(adult, cacheTime),
       }
     );
   }
@@ -43,13 +43,9 @@ export async function GET(request: Request) {
     }
 
     const results = await searchFromApi(targetSite, query);
-    let result = results.filter((r) => r.title === query);
-    if (!config.SiteConfig.DisableYellowFilter) {
-      result = result.filter((result) => {
-        const typeName = result.type_name || '';
-        return !yellowWords.some((word: string) => typeName.includes(word));
-      });
-    }
+    const result = results.filter(
+      (item) => item.title === query && isAdult(item) === adult
+    );
     const cacheTime = await getCacheTime();
 
     if (result.length === 0) {
@@ -64,11 +60,7 @@ export async function GET(request: Request) {
       return NextResponse.json(
         { results: result },
         {
-          headers: {
-            'Cache-Control': `public, max-age=${cacheTime}, s-maxage=${cacheTime}`,
-            'CDN-Cache-Control': `public, s-maxage=${cacheTime}`,
-            'Vercel-CDN-Cache-Control': `public, s-maxage=${cacheTime}`,
-          },
+          headers: resultHeaders(adult, cacheTime),
         }
       );
     }

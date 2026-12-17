@@ -2,11 +2,15 @@ import { NextResponse } from 'next/server';
 
 import { getCacheTime, getConfig } from '@/lib/config';
 import { searchFromApi } from '@/lib/downstream';
-import { yellowWords } from '@/lib/yellow';
+import { getSection, resultHeaders, unavailable } from '@/lib/section.server';
+import { isAdult } from '@/lib/yellow';
 
 export const runtime = 'edge';
 
 export async function GET(request: Request) {
+  const section = await getSection(request);
+  if (!section) return unavailable();
+  const { adult } = section;
   const { searchParams } = new URL(request.url);
   const query = searchParams.get('q');
 
@@ -15,11 +19,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       { results: [] },
       {
-        headers: {
-          'Cache-Control': `public, max-age=${cacheTime}, s-maxage=${cacheTime}`,
-          'CDN-Cache-Control': `public, s-maxage=${cacheTime}`,
-          'Vercel-CDN-Cache-Control': `public, s-maxage=${cacheTime}`,
-        },
+        headers: resultHeaders(adult, cacheTime),
       }
     );
   }
@@ -30,23 +30,15 @@ export async function GET(request: Request) {
 
   try {
     const results = await Promise.all(searchPromises);
-    let flattenedResults = results.flat();
-    if (!config.SiteConfig.DisableYellowFilter) {
-      flattenedResults = flattenedResults.filter((result) => {
-        const typeName = result.type_name || '';
-        return !yellowWords.some((word: string) => typeName.includes(word));
-      });
-    }
+    const flattenedResults = results
+      .flat()
+      .filter((item) => isAdult(item) === adult);
     const cacheTime = await getCacheTime();
 
     return NextResponse.json(
       { results: flattenedResults },
       {
-        headers: {
-          'Cache-Control': `public, max-age=${cacheTime}, s-maxage=${cacheTime}`,
-          'CDN-Cache-Control': `public, s-maxage=${cacheTime}`,
-          'Vercel-CDN-Cache-Control': `public, s-maxage=${cacheTime}`,
-        },
+        headers: resultHeaders(adult, cacheTime),
       }
     );
   } catch (error) {

@@ -70,7 +70,10 @@ const withPWA = require('next-pwa')({
   runtimeCaching: [
     {
       urlPattern: ({ sameOrigin, url }) =>
-        sameOrigin && url.pathname.startsWith('/api/'),
+        sameOrigin &&
+        (url.pathname.startsWith('/api/') ||
+          url.pathname === '/adult' ||
+          url.pathname.startsWith('/adult/')),
       handler: 'NetworkOnly',
     },
     ...require('next-pwa/cache'),

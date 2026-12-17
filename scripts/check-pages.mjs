@@ -31,6 +31,8 @@ const options = {
     PASSWORD: randomUUID(),
     NEXT_PUBLIC_STORAGE_TYPE: 'd1',
     NEXT_PUBLIC_ENABLE_REGISTER: 'true',
+    NEXT_PUBLIC_DISABLE_YELLOW_FILTER:
+      process.env.NEXT_PUBLIC_DISABLE_YELLOW_FILTER || 'false',
     CF_EMAIL_FROM: 'sender@example.org',
     CF_EMAIL_ACCOUNT_ID: account,
     CF_EMAIL_TOKEN: randomUUID(),

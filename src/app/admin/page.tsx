@@ -1613,7 +1613,7 @@ const SiteConfigComponent = ({ config }: { config: AdminConfig | null }) => {
         </p>
       </div>
 
-      {/* 禁用黄色过滤器 */}
+      {/* 开放成人专区 */}
       <div>
         <div className='flex items-center justify-between'>
           <label
@@ -1621,7 +1621,7 @@ const SiteConfigComponent = ({ config }: { config: AdminConfig | null }) => {
               isD1Storage || isUpstashStorage ? 'opacity-50' : ''
             }`}
           >
-            禁用黄色过滤器
+            开放成人专区
             {isD1Storage && (
               <span className='ml-2 text-xs text-gray-500 dark:text-gray-400'>
                 (D1 环境下请通过环境变量修改)
@@ -1664,7 +1664,7 @@ const SiteConfigComponent = ({ config }: { config: AdminConfig | null }) => {
           </button>
         </div>
         <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-          禁用黄色内容的过滤功能，允许显示所有内容。
+          开启后，首页显示 18+ 专区入口。普通搜索仍过滤片源标记的成人分类。
         </p>
       </div>
 

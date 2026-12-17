@@ -4,7 +4,9 @@ import { Bookmark, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
-import { clearAllFavorites, Favorite, PlayRecord } from '@/lib/db.client';
+import { Favorite, PlayRecord } from '@/lib/db.client';
+
+import { useSection } from '@/components/SectionContext';
 
 import VideoCard from './VideoCard';
 
@@ -24,6 +26,8 @@ export default function FavoriteLibrary({
   favorites?: Record<string, Favorite>;
   records: Record<string, PlayRecord>;
 }) {
+  const { adult, library } = useSection();
+  const { clearAllFavorites } = library;
   const [status, setStatus] = useState('全部');
   const [filter, setFilter] = useState('');
   const [order, setOrder] = useState('recent');
@@ -34,7 +38,10 @@ export default function FavoriteLibrary({
       <div className='flex flex-col items-center gap-4 py-14'>
         <Bookmark className='text-teal-600' size={35} />
         <p>还没有收藏，遇到喜欢的影片就点一下收藏。</p>
-        <Link href='/search' className='text-teal-700 dark:text-teal-300'>
+        <Link
+          href={adult ? '/adult' : '/search'}
+          className='text-teal-700 dark:text-teal-300'
+        >
           去搜索影片
         </Link>
       </div>
@@ -94,7 +101,13 @@ export default function FavoriteLibrary({
         </span>
         <button
           onClick={() => {
-            if (window.confirm('确定清空全部收藏？此操作无法撤销。'))
+            if (
+              window.confirm(
+                adult
+                  ? '确定清空专区的全部收藏？此操作无法撤销。'
+                  : '确定清空普通区的全部收藏？此操作无法撤销。'
+              )
+            )
               clearAllFavorites().catch(() => undefined);
           }}
           className='flex items-center gap-1 p-2 text-rose-600 dark:text-rose-300'

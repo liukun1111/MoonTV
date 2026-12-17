@@ -8,25 +8,15 @@ import { Heart } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 
-import {
-  deleteFavorite,
-  deletePlayRecord,
-  deleteSkipConfig,
-  generateStorageKey,
-  getAllPlayRecords,
-  getSkipConfig,
-  isFavorited,
-  saveFavorite,
-  savePlayRecord,
-  saveSkipConfig,
-  subscribeToDataUpdates,
-} from '@/lib/db.client';
+import { generateStorageKey } from '@/lib/db.client';
 import { SearchResult } from '@/lib/types';
 import { getVideoResolutionFromM3u8 } from '@/lib/utils';
+import { isAdult, scopeParam } from '@/lib/yellow';
 
 import EpisodeSelector from '@/components/EpisodeSelector';
 import PageLayout from '@/components/PageLayout';
 import Poster from '@/components/Poster';
+import { useSection } from '@/components/SectionContext';
 import SleepTimer, { useSleepTimer } from '@/components/SleepTimer';
 
 // 扩展 HTMLVideoElement 类型以支持 hls 属性
@@ -37,6 +27,19 @@ declare global {
 }
 
 function PlayPageClient() {
+  const { adult, library } = useSection();
+  const {
+    deleteFavorite,
+    deletePlayRecord,
+    deleteSkipConfig,
+    getAllPlayRecords,
+    getSkipConfig,
+    isFavorited,
+    saveFavorite,
+    savePlayRecord,
+    saveSkipConfig,
+    subscribeToDataUpdates,
+  } = library;
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -604,12 +607,15 @@ function PlayPageClient() {
     ): Promise<SearchResult[]> => {
       try {
         const detailResponse = await fetch(
-          `/api/detail?source=${source}&id=${id}`
+          `/api/detail?source=${encodeURIComponent(
+            source
+          )}&id=${encodeURIComponent(id)}&${scopeParam(adult)}`
         );
         if (!detailResponse.ok) {
           throw new Error('获取视频详情失败');
         }
         const detailData = (await detailResponse.json()) as SearchResult;
+        if (isAdult(detailData) !== adult) return [];
         setAvailableSources([detailData]);
         return [detailData];
       } catch (err) {
@@ -623,7 +629,9 @@ function PlayPageClient() {
       // 根据搜索词获取全部源信息
       try {
         const response = await fetch(
-          `/api/search?q=${encodeURIComponent(query.trim())}`
+          `/api/search?q=${encodeURIComponent(query.trim())}&${scopeParam(
+            adult
+          )}`
         );
         if (!response.ok) {
           throw new Error('搜索失败');
@@ -633,6 +641,7 @@ function PlayPageClient() {
         // 处理搜索结果，根据规则过滤
         const results = data.results.filter(
           (result: SearchResult) =>
+            isAdult(result) === adult &&
             result.title.replaceAll(' ', '').toLowerCase() ===
               videoTitleRef.current.replaceAll(' ', '').toLowerCase() &&
             (videoYearRef.current
@@ -709,8 +718,6 @@ function PlayPageClient() {
 
         detailData = await preferBestSource(sourcesInfo);
       }
-
-      console.log(detailData.source, detailData.id);
 
       setNeedPrefer(false);
       setCurrentSource(detailData.source);
@@ -1055,16 +1062,17 @@ function PlayPageClient() {
         play_time: Math.floor(currentTime),
         total_time: Math.floor(duration),
         save_time: Date.now(),
-        search_title: searchTitle,
+        search_title: adult ? videoTitleRef.current : searchTitle,
       });
 
       lastSaveTimeRef.current = Date.now();
-      console.log('播放进度已保存:', {
-        title: videoTitleRef.current,
-        episode: currentEpisodeIndexRef.current + 1,
-        year: detailRef.current?.year,
-        progress: `${Math.floor(currentTime)}/${Math.floor(duration)}`,
-      });
+      if (!adult)
+        console.log('播放进度已保存:', {
+          title: videoTitleRef.current,
+          episode: currentEpisodeIndexRef.current + 1,
+          year: detailRef.current?.year,
+          progress: `${Math.floor(currentTime)}/${Math.floor(duration)}`,
+        });
     } catch (err) {
       console.error('保存播放进度失败:', err);
     }
@@ -1159,7 +1167,7 @@ function PlayPageClient() {
           cover: detailRef.current?.poster || '',
           total_episodes: detailRef.current?.episodes.length || 1,
           save_time: Date.now(),
-          search_title: searchTitle,
+          search_title: adult ? videoTitleRef.current : searchTitle,
         });
         setFavorited(true);
       }
@@ -1572,7 +1580,7 @@ function PlayPageClient() {
         }
       });
 
-      artPlayerRef.current.on('pause', () => {
+      artPlayerRef.current.on('video:pause', () => {
         saveCurrentPlayProgress();
       });
 
@@ -1736,7 +1744,11 @@ function PlayPageClient() {
               <button
                 onClick={() =>
                   videoTitle
-                    ? router.push(`/search?q=${encodeURIComponent(videoTitle)}`)
+                    ? router.push(
+                        `${adult ? '/adult' : '/search'}?q=${encodeURIComponent(
+                          videoTitle
+                        )}`
+                      )
                     : router.back()
                 }
                 className='w-full px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl font-medium hover:from-green-600 hover:to-emerald-700 transform hover:scale-105 transition-all duration-200 shadow-lg hover:shadow-xl'
@@ -1911,6 +1923,7 @@ function PlayPageClient() {
                     e.stopPropagation();
                     handleToggleFavorite();
                   }}
+                  aria-label={favorited ? '取消收藏' : '收藏影片'}
                   className='ml-3 flex-shrink-0 hover:opacity-80 transition-opacity'
                 >
                   <FavoriteIcon filled={favorited} />

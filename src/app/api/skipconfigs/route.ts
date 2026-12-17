@@ -4,19 +4,22 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { getActiveAccount } from '@/lib/account';
 import { db } from '@/lib/db';
+import { getSection, unavailable } from '@/lib/section.server';
 import { SkipConfig } from '@/lib/types';
 
 export const runtime = 'edge';
 
 export async function GET(request: NextRequest) {
   try {
+    const section = await getSection(request);
+    if (!section) return unavailable();
     const authInfo = await getActiveAccount(request);
     if (!authInfo || !authInfo.username) {
       return NextResponse.json({ error: '未登录' }, { status: 401 });
     }
 
     const { searchParams } = new URL(request.url);
-    const source = searchParams.get('source');
+    const source = section.source(searchParams.get('source') || '');
     const id = searchParams.get('id');
 
     if (source && id) {
@@ -26,7 +29,9 @@ export async function GET(request: NextRequest) {
     } else {
       // 获取所有配置
       const configs = await db.getAllSkipConfigs(authInfo.username);
-      return NextResponse.json(configs);
+      return NextResponse.json(section.entries(configs), {
+        headers: { 'Cache-Control': 'private, no-store' },
+      });
     }
   } catch (error) {
     console.error('获取跳过片头片尾配置失败:', error);
@@ -39,6 +44,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const section = await getSection(request);
+    if (!section) return unavailable();
     const authInfo = await getActiveAccount(request);
     if (!authInfo || !authInfo.username) {
       return NextResponse.json({ error: '未登录' }, { status: 401 });
@@ -52,7 +59,8 @@ export async function POST(request: NextRequest) {
     }
 
     // 解析key为source和id
-    const [source, id] = key.split('+');
+    const [raw, id] = key.split('+');
+    const source = section.source(raw);
     if (!source || !id) {
       return NextResponse.json({ error: '无效的key格式' }, { status: 400 });
     }
@@ -78,6 +86,8 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const section = await getSection(request);
+    if (!section) return unavailable();
     const authInfo = await getActiveAccount(request);
     if (!authInfo || !authInfo.username) {
       return NextResponse.json({ error: '未登录' }, { status: 401 });
@@ -91,7 +101,8 @@ export async function DELETE(request: NextRequest) {
     }
 
     // 解析key为source和id
-    const [source, id] = key.split('+');
+    const [raw, id] = key.split('+');
+    const source = section.source(raw);
     if (!source || !id) {
       return NextResponse.json({ error: '无效的key格式' }, { status: 400 });
     }

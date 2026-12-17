@@ -1,7 +1,8 @@
 /* eslint-disable react-hooks/exhaustive-deps, @typescript-eslint/no-explicit-any */
 'use client';
 
-import { ChevronUp, Search, X } from 'lucide-react';
+import { ArrowLeft, Bookmark, ChevronUp, Search, X } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 
@@ -13,12 +14,15 @@ import {
   subscribeToDataUpdates,
 } from '@/lib/db.client';
 import { SearchResult } from '@/lib/types';
-import { yellowWords } from '@/lib/yellow';
+import { isAdult, scopeParam } from '@/lib/yellow';
 
+import AdultShelf from '@/components/AdultShelf';
 import PageLayout from '@/components/PageLayout';
+import { useSection } from '@/components/SectionContext';
 import VideoCard from '@/components/VideoCard';
 
 function SearchPageClient() {
+  const { adult } = useSection();
   // 搜索历史
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   // 返回顶部按钮显示状态
@@ -97,18 +101,22 @@ function SearchPageClient() {
 
   useEffect(() => {
     // 无搜索参数时聚焦搜索框
-    !searchParams.get('q') && document.getElementById('searchInput')?.focus();
+    !adult &&
+      !searchParams.get('q') &&
+      document.getElementById('searchInput')?.focus();
 
     // 初始加载搜索历史
-    getSearchHistory().then(setSearchHistory);
+    if (!adult) getSearchHistory().then(setSearchHistory);
 
     // 监听搜索历史更新事件
-    const unsubscribe = subscribeToDataUpdates(
-      'searchHistoryUpdated',
-      (newHistory: string[]) => {
-        setSearchHistory(newHistory);
-      }
-    );
+    const unsubscribe = adult
+      ? undefined
+      : subscribeToDataUpdates(
+          'searchHistoryUpdated',
+          (newHistory: string[]) => {
+            setSearchHistory(newHistory);
+          }
+        );
 
     // 获取滚动位置的函数 - 专门针对 body 滚动
     const getScrollTop = () => {
@@ -125,7 +133,7 @@ function SearchPageClient() {
     document.body.addEventListener('scroll', handleScroll, { passive: true });
 
     return () => {
-      unsubscribe();
+      unsubscribe?.();
 
       // 移除 body 滚动事件监听器
       document.body.removeEventListener('scroll', handleScroll);
@@ -145,7 +153,7 @@ function SearchPageClient() {
   }, [query, retry]);
 
   useEffect(() => {
-    if (query) addSearchHistory(query).catch(() => undefined);
+    if (!adult && query) addSearchHistory(query).catch(() => undefined);
   }, [query]);
 
   const fetchSearchResults = async (query: string, signal: AbortSignal) => {
@@ -154,22 +162,17 @@ function SearchPageClient() {
     try {
       setIsLoading(true);
       const response = await fetch(
-        `/api/search?q=${encodeURIComponent(query.trim())}`,
-        { signal }
+        `/api/search?q=${encodeURIComponent(query.trim())}&${scopeParam(
+          adult
+        )}`,
+        { signal, cache: adult ? 'no-store' : 'default' }
       );
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (signal.aborted) return;
-      let results = data.results;
-      if (
-        typeof window !== 'undefined' &&
-        !(window as any).RUNTIME_CONFIG?.DISABLE_YELLOW_FILTER
-      ) {
-        results = results.filter((result: SearchResult) => {
-          const typeName = result.type_name || '';
-          return !yellowWords.some((word: string) => typeName.includes(word));
-        });
-      }
+      const results = data.results.filter(
+        (item: SearchResult) => isAdult(item) === adult
+      );
       setSearchResults(
         results.sort((a: SearchResult, b: SearchResult) => {
           // 优先排序：标题与搜索词完全一致的排在前面
@@ -212,6 +215,7 @@ function SearchPageClient() {
     if (!trimmed) return;
 
     if (trimmed === query) setRetry((value) => value + 1);
+    else if (adult) router.replace('/adult?q=' + encodeURIComponent(trimmed));
     else router.push(`/search?q=${encodeURIComponent(trimmed)}`);
   };
 
@@ -230,20 +234,54 @@ function SearchPageClient() {
   };
 
   return (
-    <PageLayout activePath='/search'>
+    <PageLayout activePath={adult ? '/adult' : '/search'}>
       <div className='px-4 sm:px-10 py-4 sm:py-8 overflow-visible mb-10'>
         {/* 搜索框 */}
-        <div className='mb-8 md:pt-9'>
+        <div className={adult ? 'mb-6 md:pt-9' : 'mb-8 md:pt-9'}>
+          {adult && (
+            <div className='mx-auto mb-5 max-w-2xl'>
+              <div className='mb-5 flex items-center justify-between text-sm font-medium'>
+                <Link
+                  href='/'
+                  replace
+                  className='flex items-center gap-1 rounded-lg py-2 text-slate-600 dark:text-slate-300'
+                >
+                  <ArrowLeft size={16} />
+                  退出专区
+                </Link>
+                {query && (
+                  <Link
+                    href='/adult'
+                    replace
+                    className='flex items-center gap-1 rounded-lg py-2 text-teal-700 dark:text-teal-300'
+                  >
+                    <Bookmark size={16} />
+                    专区片单
+                  </Link>
+                )}
+              </div>
+              <h1 className='flex items-center gap-2 text-2xl font-bold'>
+                成人专区
+                <span className='rounded-md bg-slate-800 px-2 py-1 text-xs font-semibold text-white dark:bg-slate-700'>
+                  18+
+                </span>
+              </h1>
+              <p className='mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400'>
+                仅搜索成人分类。收藏和观看进度单独保存。
+              </p>
+            </div>
+          )}
           <form onSubmit={handleSearch} className='max-w-2xl mx-auto'>
             <div className='relative'>
               <Search className='absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-gray-500' />
               <input
                 id='searchInput'
-                aria-label='搜索影片'
+                aria-label={adult ? '搜索专区影片' : '搜索影片'}
+                autoComplete={adult ? 'off' : undefined}
                 type='text'
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder='搜索电影、电视剧...'
+                placeholder={adult ? '输入专区影片名称' : '搜索电影、电视剧...'}
                 className='w-full h-12 rounded-2xl bg-white py-3 pl-10 pr-20 text-base text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white border border-gray-200/50 shadow-sm dark:bg-gray-800 dark:text-gray-300 dark:placeholder-gray-500 dark:focus:bg-gray-700 dark:border-gray-700'
               />
               <button
@@ -336,11 +374,15 @@ function SearchPageClient() {
                     ))}
                 {searchResults.length === 0 && (
                   <div className='col-span-full text-center text-gray-500 py-8 dark:text-gray-400'>
-                    未找到相关结果
+                    {adult
+                      ? '未找到符合专区分类的结果，可换个片名试试。'
+                      : '未找到相关结果'}
                   </div>
                 )}
               </div>
             </section>
+          ) : adult ? (
+            <AdultShelf />
           ) : searchHistory.length > 0 ? (
             // 搜索历史
             <section className='mb-12'>

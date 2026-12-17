@@ -1,8 +1,9 @@
 'use client';
 
-import { clearAllPlayRecords, PlayRecord } from '@/lib/db.client';
+import { PlayRecord } from '@/lib/db.client';
 
 import ScrollableRow from '@/components/ScrollableRow';
+import { useSection } from '@/components/SectionContext';
 import VideoCard from '@/components/VideoCard';
 
 export default function ContinueWatching({
@@ -10,6 +11,8 @@ export default function ContinueWatching({
 }: {
   records?: Record<string, PlayRecord>;
 }) {
+  const { adult, library } = useSection();
+  const { clearAllPlayRecords } = library;
   const loading = !records;
   const playRecords = Object.entries(records ?? {})
     .map(([key, record]) => ({ ...record, key }))
@@ -41,7 +44,13 @@ export default function ContinueWatching({
           <button
             className='text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
             onClick={async () => {
-              if (window.confirm('确定清空所有观看记录？此操作无法撤销。'))
+              if (
+                window.confirm(
+                  adult
+                    ? '确定清空专区的观看记录？此操作无法撤销。'
+                    : '确定清空普通区的观看记录？此操作无法撤销。'
+                )
+              )
                 await clearAllPlayRecords().catch(() => undefined);
             }}
           >

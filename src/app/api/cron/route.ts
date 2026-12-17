@@ -4,7 +4,9 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { db } from '@/lib/db';
 import { fetchVideoDetail } from '@/lib/fetchVideoDetail';
+import { adultPrefix } from '@/lib/section.server';
 import { SearchResult } from '@/lib/types';
+import { isAdult } from '@/lib/yellow';
 
 export const runtime = 'edge';
 
@@ -90,6 +92,8 @@ async function refreshRecordAndFavorites() {
 
         for (const [key, record] of Object.entries(playRecords)) {
           try {
+            // 专区记录不进入常规片单更新和日志。
+            if (key.startsWith(adultPrefix)) continue;
             const [source, id] = key.split('+');
             if (!source || !id) {
               console.warn(`跳过无效的播放记录键: ${key}`);
@@ -97,7 +101,7 @@ async function refreshRecordAndFavorites() {
             }
 
             const detail = await getDetail(source, id, record.title);
-            if (!detail) {
+            if (!detail || isAdult(detail)) {
               console.warn(`跳过无法获取详情的播放记录: ${key}`);
               continue;
             }
@@ -141,6 +145,8 @@ async function refreshRecordAndFavorites() {
 
         for (const [key, fav] of Object.entries(favorites)) {
           try {
+            // 专区记录不进入常规片单更新和日志。
+            if (key.startsWith(adultPrefix)) continue;
             const [source, id] = key.split('+');
             if (!source || !id) {
               console.warn(`跳过无效的收藏键: ${key}`);
@@ -148,7 +154,7 @@ async function refreshRecordAndFavorites() {
             }
 
             const favDetail = await getDetail(source, id, fav.title);
-            if (!favDetail) {
+            if (!favDetail || isAdult(favDetail)) {
               console.warn(`跳过无法获取详情的收藏: ${key}`);
               continue;
             }

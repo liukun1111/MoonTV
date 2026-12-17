@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
 
-import {
-  Favorite,
-  getAllFavorites,
-  getAllPlayRecords,
-  PlayRecord,
-  subscribeToDataUpdates,
-} from '@/lib/db.client';
+import { Favorite, PlayRecord } from '@/lib/db.client';
+
+import { useSection } from '@/components/SectionContext';
 
 // 首页、收藏和抽片共用一份数据，避免切换视图时重复请求。
 export function useHomeLibrary() {
+  const { library } = useSection();
+  const { getAllFavorites, getAllPlayRecords, subscribeToDataUpdates } =
+    library;
   const [favorites, setFavorites] = useState<Record<string, Favorite>>();
   const [records, setRecords] = useState<Record<string, PlayRecord>>();
   useEffect(() => {
@@ -37,6 +36,6 @@ export function useHomeLibrary() {
       stopFavorites();
       stopRecords();
     };
-  }, []);
+  }, [getAllFavorites, getAllPlayRecords, subscribeToDataUpdates]);
   return { favorites, records };
 }
