@@ -281,9 +281,9 @@ export default function VideoCard({
       <button
         aria-label={'播放 ' + actualTitle}
         onClick={handleClick}
-        className='absolute inset-0 z-[1] rounded-xl'
+        className='absolute inset-0 z-[1] rounded-2xl'
       />
-      <div className='relative aspect-[2/3] overflow-hidden rounded-xl bg-slate-200 shadow-sm dark:bg-slate-800'>
+      <div className='relative aspect-[2/3] overflow-hidden poster-frame rounded-2xl bg-[var(--film)]'>
         <Poster
           src={actualPoster}
           title={actualTitle}
@@ -299,7 +299,7 @@ export default function VideoCard({
             <PlayCircleIcon
               size={50}
               strokeWidth={0.8}
-              className='text-white fill-transparent transition-all duration-300 ease-out hover:fill-green-500 hover:scale-[1.1]'
+              className='text-white fill-transparent transition-all duration-300 ease-out hover:fill-white hover:scale-[1.1]'
             />
           </div>
         )}
@@ -310,7 +310,7 @@ export default function VideoCard({
             {config.showCheckCircle && (
               <button
                 type='button'
-                className='p-2 text-white hover:text-teal-300'
+                className='p-2 text-white hover:text-slate-300'
                 aria-label={'移除观看记录 ' + actualTitle}
                 onClick={handleDeleteRecord}
               >
@@ -346,7 +346,7 @@ export default function VideoCard({
         )}
 
         {actualEpisodes && actualEpisodes > 1 && (
-          <div className='absolute top-2 right-2 bg-teal-600 text-white text-xs font-semibold px-2 py-1 rounded-md shadow-md transition-all duration-300 ease-out group-hover:scale-110'>
+          <div className='absolute top-2 right-2 bg-slate-600 text-white text-xs font-semibold px-2 py-1 rounded-md shadow-md transition-all duration-300 ease-out group-hover:scale-110'>
             {currentEpisode
               ? `${currentEpisode}/${actualEpisodes}`
               : actualEpisodes}
@@ -363,7 +363,7 @@ export default function VideoCard({
             aria-label={'在豆瓣查看 ' + actualTitle}
             className='absolute top-2 left-2 z-[2] opacity-0 focus:opacity-100 -translate-x-2 transition-all duration-300 ease-in-out delay-100 group-hover:opacity-100 group-hover:translate-x-0'
           >
-            <div className='bg-teal-600 text-white text-xs font-bold w-7 h-7 rounded-full flex items-center justify-center shadow-md hover:bg-green-600 hover:scale-[1.1] transition-all duration-300 ease-out'>
+            <div className='bg-slate-600 text-white text-xs font-bold w-7 h-7 rounded-full flex items-center justify-center shadow-md hover:bg-slate-700 hover:scale-[1.1] transition-all duration-300 ease-out'>
               <Link size={16} />
             </div>
           </a>
@@ -374,7 +374,7 @@ export default function VideoCard({
       {config.showProgress && progress !== undefined && (
         <div className='mt-1 h-1 w-full bg-gray-200 rounded-full overflow-hidden'>
           <div
-            className='h-full bg-teal-600 transition-all duration-500 ease-out'
+            className='h-full bg-slate-600 transition-all duration-500 ease-out'
             style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
           />
         </div>
@@ -384,7 +384,7 @@ export default function VideoCard({
       {!(from === 'douban' && !actualPoster) && (
         <div className='mt-2 text-center'>
           <div className='relative'>
-            <span className='block text-sm font-semibold truncate text-gray-900 dark:text-gray-100 transition-colors duration-300 ease-in-out group-hover:text-teal-600 dark:group-hover:text-teal-400 peer'>
+            <span className='block text-sm font-semibold truncate text-gray-900 dark:text-gray-100 transition-colors duration-300 ease-in-out group-hover:text-slate-600 dark:group-hover:text-slate-400 peer'>
               {actualTitle}
             </span>
             {/* 自定义 tooltip */}
@@ -395,7 +395,7 @@ export default function VideoCard({
           </div>
           {config.showSourceName && source_name && (
             <span className='block text-xs text-gray-500 dark:text-gray-400 mt-1'>
-              <span className='inline-block border rounded px-2 py-0.5 border-gray-500/60 dark:border-gray-400/60 transition-all duration-300 ease-in-out group-hover:border-green-500/60 group-hover:text-teal-600 dark:group-hover:text-teal-400'>
+              <span className='inline-block border rounded px-2 py-0.5 border-gray-500/60 dark:border-gray-400/60 transition-all duration-300 ease-in-out group-hover:border-[var(--border)] group-hover:text-slate-600 dark:group-hover:text-slate-400'>
                 {source_name}
               </span>
             </span>

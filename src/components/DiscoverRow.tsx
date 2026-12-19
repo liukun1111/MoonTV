@@ -55,7 +55,7 @@ export default function DiscoverRow({
   return (
     <section className='mb-7'>
       <div className='mb-2 flex items-center justify-between'>
-        <h2 className='flex items-center gap-2 text-lg font-bold sm:text-xl'>
+        <h2 className='flex items-center gap-2 text-lg font-semibold tracking-tight sm:text-xl'>
           {fallback ? '精选' : '热门'}
           {section.label}
           {fallback && (
@@ -64,7 +64,7 @@ export default function DiscoverRow({
               title='热门推荐暂不可用，点击重试'
               aria-label={'重新加载热门' + section.label}
               onClick={() => setAttempt((n) => n + 1)}
-              className='rounded-full p-2 text-slate-500 hover:bg-teal-500/10 hover:text-teal-600 dark:text-slate-400'
+              className='rounded-full p-2 text-slate-500 hover:bg-slate-500/10 hover:text-slate-600 dark:text-slate-400'
             >
               <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             </button>
@@ -72,7 +72,7 @@ export default function DiscoverRow({
         </h2>
         <Link
           href={'/douban?type=' + category}
-          className='flex items-center text-sm text-teal-700 dark:text-teal-300'
+          className='flex items-center text-sm text-[var(--muted-foreground)] hover:underline'
         >
           查看全部
           <ChevronRight size={16} />
@@ -101,7 +101,7 @@ export default function DiscoverRow({
                 key={index}
                 className='w-[31%] shrink-0 sm:w-[22%] lg:w-[18%] xl:w-[15.4%]'
               >
-                <div className='aspect-[2/3] animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800' />
+                <div className='aspect-[2/3] animate-pulse rounded-2xl bg-[var(--film)]' />
               </div>
             ))}
       </ScrollableRow>

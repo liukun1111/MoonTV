@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/exhaustive-deps, @typescript-eslint/no-explicit-any */
 'use client';
 
-import { ArrowLeft, Bookmark, ChevronUp, Search, X } from 'lucide-react';
+import { ArrowLeft, Bookmark, ChevronUp, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
@@ -18,6 +18,7 @@ import { isAdult, scopeParam } from '@/lib/yellow';
 
 import AdultShelf from '@/components/AdultShelf';
 import PageLayout from '@/components/PageLayout';
+import { SearchField } from '@/components/SearchField';
 import { useSection } from '@/components/SectionContext';
 import VideoCard from '@/components/VideoCard';
 
@@ -237,7 +238,7 @@ function SearchPageClient() {
     <PageLayout activePath={adult ? '/adult' : '/search'}>
       <div className='px-4 sm:px-10 py-4 sm:py-8 overflow-visible mb-10'>
         {/* 搜索框 */}
-        <div className={adult ? 'mb-6 md:pt-9' : 'mb-8 md:pt-9'}>
+        <div className={adult ? 'mb-6 md:pt-12' : 'mb-8 md:pt-12'}>
           {adult && (
             <div className='mx-auto mb-5 max-w-2xl'>
               <div className='mb-5 flex items-center justify-between text-sm font-medium'>
@@ -253,7 +254,7 @@ function SearchPageClient() {
                   <Link
                     href='/adult'
                     replace
-                    className='flex items-center gap-1 rounded-lg py-2 text-teal-700 dark:text-teal-300'
+                    className='flex items-center gap-1 rounded-lg py-2 text-[var(--primary)]'
                   >
                     <Bookmark size={16} />
                     专区片单
@@ -272,25 +273,15 @@ function SearchPageClient() {
             </div>
           )}
           <form onSubmit={handleSearch} className='max-w-2xl mx-auto'>
-            <div className='relative'>
-              <Search className='absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-gray-500' />
-              <input
-                id='searchInput'
-                aria-label={adult ? '搜索专区影片' : '搜索影片'}
-                autoComplete={adult ? 'off' : undefined}
-                type='text'
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={adult ? '输入专区影片名称' : '搜索电影、电视剧...'}
-                className='w-full h-12 rounded-2xl bg-white py-3 pl-10 pr-20 text-base text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white border border-gray-200/50 shadow-sm dark:bg-gray-800 dark:text-gray-300 dark:placeholder-gray-500 dark:focus:bg-gray-700 dark:border-gray-700'
-              />
-              <button
-                disabled={!searchQuery.trim()}
-                className='absolute right-1.5 top-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50'
-              >
-                搜索
-              </button>
-            </div>
+            <SearchField
+              id='searchInput'
+              aria-label={adult ? '搜索专区影片' : '搜索影片'}
+              autoComplete={adult ? 'off' : undefined}
+              disableEmpty
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={adult ? '输入专区影片名称' : '搜索电影、电视剧...'}
+            />
           </form>
         </div>
 
@@ -305,7 +296,7 @@ function SearchPageClient() {
               搜索暂时不可用{' '}
               <button
                 onClick={() => setRetry((n) => n + 1)}
-                className='p-2 text-teal-700 dark:text-teal-300'
+                className='p-2 text-slate-700 dark:text-slate-300'
               >
                 重试
               </button>
@@ -331,7 +322,7 @@ function SearchPageClient() {
                         setViewMode(viewMode === 'agg' ? 'all' : 'agg')
                       }
                     />
-                    <div className='w-9 h-5 bg-gray-300 rounded-full peer-checked:bg-green-500 transition-colors dark:bg-gray-600'></div>
+                    <div className='w-9 h-5 bg-gray-300 rounded-full peer-checked:bg-[var(--slate)] dark:peer-checked:bg-slate-400 transition-colors dark:bg-gray-600'></div>
                     <div className='absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-4'></div>
                   </div>
                 </label>
@@ -409,7 +400,7 @@ function SearchPageClient() {
                           `/search?q=${encodeURIComponent(item.trim())}`
                         );
                       }}
-                      className='px-4 py-2 bg-gray-500/10 hover:bg-gray-300 rounded-full text-sm text-gray-700 transition-colors duration-200 dark:bg-gray-700/50 dark:hover:bg-gray-600 dark:text-gray-300'
+                      className='glass-button'
                     >
                       {item}
                     </button>
@@ -421,7 +412,7 @@ function SearchPageClient() {
                         e.preventDefault();
                         deleteSearchHistory(item); // 事件监听会自动更新界面
                       }}
-                      className='absolute -top-1 -right-1 w-4 h-4 opacity-0 group-hover:opacity-100 bg-gray-400 hover:bg-red-500 text-white rounded-full flex items-center justify-center text-[10px] transition-colors'
+                      className='absolute -top-1 -right-1 w-4 h-4 opacity-0 group-hover:opacity-100 focus:opacity-100 bg-gray-500 hover:bg-red-500 text-white rounded-full flex items-center justify-center text-[10px] transition-colors'
                     >
                       <X className='w-3 h-3' />
                     </button>
@@ -436,7 +427,7 @@ function SearchPageClient() {
       {/* 返回顶部悬浮按钮 */}
       <button
         onClick={scrollToTop}
-        className={`fixed bottom-20 md:bottom-6 right-6 z-[500] w-12 h-12 bg-green-500/90 hover:bg-green-500 text-white rounded-full shadow-lg backdrop-blur-sm transition-all duration-300 ease-in-out flex items-center justify-center group ${
+        className={`fixed bottom-20 md:bottom-6 right-6 z-[500] w-12 h-12 glass-icon transition-all duration-300 ease-in-out flex items-center justify-center group ${
           showBackToTop
             ? 'opacity-100 translate-y-0 pointer-events-auto'
             : 'opacity-0 translate-y-4 pointer-events-none'

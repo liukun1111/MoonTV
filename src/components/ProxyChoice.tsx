@@ -40,7 +40,7 @@ export default function ProxyChoice({ kind }: { kind: ProxyKind }) {
       <legend className='text-sm font-semibold text-gray-800 dark:text-gray-100'>
         {name}
       </legend>
-      <div className='flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800'>
+      <div className='glass-track w-full'>
         {modes.map((item) => (
           <label key={item} className='flex-1 cursor-pointer'>
             <input
@@ -51,7 +51,7 @@ export default function ProxyChoice({ kind }: { kind: ProxyKind }) {
               checked={mode === item}
               onChange={() => choose(item)}
             />
-            <span className='flex min-h-10 items-center justify-center gap-1 rounded-lg text-sm text-slate-600 transition-colors peer-checked:bg-white peer-checked:font-semibold peer-checked:text-teal-700 peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-teal-500 dark:text-slate-300 dark:peer-checked:bg-slate-700 dark:peer-checked:text-teal-300'>
+            <span className='flex min-h-10 items-center justify-center gap-1 rounded-full text-sm text-[var(--muted-foreground)] transition-colors peer-checked:bg-[var(--selected)] peer-checked:font-semibold peer-checked:text-[var(--primary)] peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--ring)]'>
               {mode === item && <Check size={14} aria-hidden />}
               {labels[item]}
             </span>
@@ -73,7 +73,7 @@ export default function ProxyChoice({ kind }: { kind: ProxyKind }) {
               autoCapitalize='none'
               autoComplete='off'
               spellCheck={false}
-              className='min-w-0 flex-1 rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-base focus:border-teal-500 focus:ring-teal-500 dark:border-gray-600 sm:text-sm'
+              className='glass-field flex-1'
               placeholder='https://proxy.example.com/?url='
               value={url}
               onChange={(e) => setUrl(e.target.value)}
@@ -81,7 +81,7 @@ export default function ProxyChoice({ kind }: { kind: ProxyKind }) {
             <button
               type='submit'
               disabled={!valid || applied}
-              className='shrink-0 rounded-lg bg-teal-700 px-3 text-sm text-white disabled:opacity-60'
+              className='glass-button'
             >
               {applied ? '已应用' : '应用'}
             </button>

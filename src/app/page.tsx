@@ -1,15 +1,6 @@
 'use client';
 
-import {
-  Bookmark,
-  Compass,
-  Dice5,
-  Leaf,
-  Puzzle,
-  Search,
-  Smile,
-  X,
-} from 'lucide-react';
+import { Bookmark, Compass, Dice5, Leaf, Puzzle, Smile, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
@@ -22,6 +13,7 @@ import DiscoverRow from '@/components/DiscoverRow';
 import FavoriteLibrary from '@/components/FavoriteLibrary';
 import FilmDraw from '@/components/FilmDraw';
 import PageLayout from '@/components/PageLayout';
+import { SearchField } from '@/components/SearchField';
 import { useSite } from '@/components/SiteProvider';
 import { useHomeLibrary } from '@/components/useHomeLibrary';
 
@@ -74,7 +66,7 @@ function HomeClient() {
       <div className='mx-auto max-w-[1600px] px-4 pb-8 sm:px-8 lg:px-12'>
         <nav
           aria-label='内容视图'
-          className='flex h-16 items-center gap-3 text-sm font-semibold sm:gap-6'
+          className='glass-track mb-5 mt-5 max-w-full md:mt-6'
         >
           {[
             { label: '发现', icon: Compass, value: false },
@@ -84,12 +76,7 @@ function HomeClient() {
               key={label}
               aria-pressed={library === value}
               onClick={() => setLibrary(value)}
-              className={
-                'flex items-center gap-1.5 border-b-2 py-2 sm:gap-2 ' +
-                (library === value
-                  ? 'border-teal-600 text-teal-700 dark:text-teal-300'
-                  : 'border-transparent text-slate-500 dark:text-slate-400')
-              }
+              className='glass-item !gap-1 !px-2 sm:!gap-2 sm:!px-4'
             >
               <Icon size={17} />
               {label}
@@ -109,9 +96,9 @@ function HomeClient() {
             </Link>
           )}
         </nav>
-        <section className='moon-bay relative isolate mb-7 flex min-h-[228px] flex-col justify-center overflow-hidden rounded-3xl p-5 text-white sm:min-h-[278px] sm:px-9 sm:py-8 lg:px-11'>
+        <section className='moon-bay glass-panel relative isolate mb-8 flex min-h-[246px] flex-col justify-center overflow-hidden p-5 sm:min-h-[286px] sm:p-9 lg:px-11'>
           <span aria-hidden className='moon-trail' />
-          <h1 className='mb-5 text-[1.65rem] font-bold tracking-tight sm:text-4xl'>
+          <h1 className='mb-6 text-[1.65rem] font-semibold tracking-tight sm:text-4xl'>
             {library ? '我的私人片单' : '今晚，看点什么？'}
           </h1>
           <form
@@ -125,30 +112,18 @@ function HomeClient() {
                 query ? '/search?q=' + encodeURIComponent(query) : '/search'
               );
             }}
-            className='flex w-full max-w-[480px] items-center gap-2 rounded-2xl bg-white p-1.5 pl-4 shadow-lg focus-within:ring-2 focus-within:ring-teal-300 sm:w-3/4'
+            className='w-full max-w-[480px] sm:w-3/4'
           >
-            <Search className='shrink-0 text-slate-400' size={19} />
-            <input
+            <SearchField
               ref={input}
-              name='q'
-              aria-label='搜索影片'
+              shortcut
               placeholder='输入电影、剧集或综艺名称'
-              className='min-w-0 flex-1 border-0 bg-transparent p-0 py-2 focus:ring-0 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none'
             />
-            <kbd
-              aria-hidden
-              className='mr-2 hidden rounded border px-2 text-sm text-slate-400 lg:block'
-            >
-              /
-            </kbd>
-            <button className='rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-medium hover:bg-teal-800'>
-              搜索
-            </button>
           </form>
-          <div className='mt-4 flex flex-wrap items-center gap-1.5 sm:gap-2'>
+          <div className='mood-actions mt-5 flex flex-wrap items-center gap-2'>
             <button
               onClick={() => setPool(library ? '收藏' : '随心')}
-              className='inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-2.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-amber-200 sm:px-4 sm:text-sm'
+              className='glass-button'
             >
               <Dice5 size={17} />
               {library ? '从收藏抽一部' : '抽一部'}
@@ -165,7 +140,7 @@ function HomeClient() {
                   key={name}
                   onClick={() => setPool(name)}
                   aria-label={'抽一部' + name + '的影片'}
-                  className='inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-slate-950/25 px-2.5 py-2 text-xs font-medium backdrop-blur-sm transition-colors hover:bg-white/20 sm:px-3.5 sm:text-sm'
+                  className='glass-button mood-button'
                 >
                   <Icon size={15} className='mood-icon' />
                   {name}
@@ -199,34 +174,29 @@ function HomeClient() {
       </div>
       {announcement && showAnnouncement && (
         <div
-          className={`fixed inset-0 z-[700] flex items-center justify-center bg-black/50 backdrop-blur-sm dark:bg-black/70 p-4 transition-opacity duration-300 ${
+          className={`fixed inset-0 z-[700] flex items-center justify-center bg-slate-950/30 backdrop-blur-sm dark:bg-black/50 p-4 transition-opacity duration-300 ${
             showAnnouncement ? '' : 'opacity-0 pointer-events-none'
           }`}
         >
-          <div className='w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-gray-900 transform transition-all duration-300 hover:shadow-2xl'>
+          <div className='glass-float w-full max-w-md p-6 sm:p-7'>
             <div className='flex justify-between items-start mb-4'>
-              <h3 className='text-2xl font-bold tracking-tight text-gray-800 dark:text-white border-b border-teal-500 pb-1'>
-                站点公告
-              </h3>
+              <h3 className='text-xl font-semibold tracking-tight'>站点公告</h3>
               <button
                 onClick={() => handleCloseAnnouncement(announcement)}
-                className='text-gray-400 hover:text-gray-500 dark:text-gray-500 dark:hover:text-white transition-colors'
+                className='rounded-full p-1 hover:bg-[var(--film)]'
                 aria-label='关闭'
               >
                 <X size={18} />
               </button>
             </div>
             <div className='mb-6'>
-              <div className='relative overflow-hidden rounded-lg mb-4 bg-teal-50 dark:bg-teal-900/20'>
-                <div className='absolute inset-y-0 left-0 w-1.5 bg-teal-500 dark:bg-teal-400'></div>
-                <p className='ml-4 text-gray-600 dark:text-gray-300 leading-relaxed'>
-                  {announcement}
-                </p>
-              </div>
+              <p className='leading-relaxed text-[var(--muted-foreground)]'>
+                {announcement}
+              </p>
             </div>
             <button
               onClick={() => handleCloseAnnouncement(announcement)}
-              className='w-full rounded-lg bg-gradient-to-r from-teal-600 to-teal-700 px-4 py-3 text-white font-medium shadow-md hover:shadow-lg hover:from-teal-700 hover:to-teal-800 dark:from-teal-600 dark:to-teal-700 dark:hover:from-teal-700 dark:hover:to-teal-800 transition-all duration-300 transform hover:-translate-y-0.5'
+              className='glass-button min-h-[44px] w-full'
             >
               我知道了
             </button>

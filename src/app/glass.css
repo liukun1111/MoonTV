@@ -1,0 +1,428 @@
+/* Glass Theme · MoonTV (Tailwind 3, next-themes) */
+:root {
+  color-scheme: light;
+  --slate: #48535c;
+  --ink: #20272c;
+  --focus: #354d5d;
+  --sky: #eff0ec;
+  --shade: #c9d4da;
+  --background: #e5e9e9;
+  --foreground: var(--ink);
+  --muted-foreground: #414e57;
+  --ring: var(--focus);
+
+  /* A lighter edge faces the light source. Only floating layers blur the content below. */
+  --panel: rgb(255 255 255 / 25%);
+  --film: rgb(255 255 255 / 28%);
+  --action: rgb(255 255 255 / 42%);
+  --selected: rgb(255 255 255 / 65%);
+  --float: rgb(247 249 249 / 93%);
+  --edge: #ffffffa3;
+  --inner-edge: #ffffff44;
+  --rim: inset 0 1px 0 var(--edge), inset 1px 0 0 var(--edge),
+    inset 0 0 0 1px var(--inner-edge);
+  --lift: 0 3px 12px rgb(37 47 57 / 7%);
+  --glass-shadow: var(--rim), var(--lift);
+  --frost: blur(20px) saturate(0.85);
+
+  --border: #34495633;
+  --primary: var(--ring);
+  --radius-xl: 0.875rem;
+  --radius-3xl: 1.375rem;
+}
+:root.dark {
+  color-scheme: dark;
+  --sky: #29333a;
+  --shade: #172127;
+  --background: #20292f;
+  --foreground: #f2f5f5;
+  --muted-foreground: #cfdbdf;
+  --ring: #c5e3ef;
+  --panel: rgb(25 35 42 / 43%);
+  --film: rgb(124 151 167 / 15%);
+  --action: rgb(142 168 185 / 25%);
+  --selected: rgb(144 174 193 / 34%);
+  --float: rgb(32 43 51 / 96%);
+  --edge: #dff3ff38;
+  --inner-edge: #e0f5ff12;
+  --border: #d8efff40;
+}
+
+@media (max-width: 600px) {
+  :root {
+    --float: #f6f8f8fa;
+  }
+  :root.dark {
+    --float: #202c34fa;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  :root {
+    --panel: #eef1f1;
+    --film: #edf0f1;
+    --action: #f6f7f8;
+    --selected: #fff;
+    --float: #f8f9fa;
+    --frost: none;
+    --glass-shadow: inset 0 0 0 1px var(--border);
+  }
+  :root.dark {
+    --panel: #26323a;
+    --film: #323f49;
+    --action: #42525f;
+    --selected: #546979;
+    --float: #222f37;
+  }
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+body {
+  min-height: 100dvh;
+  color: var(--foreground);
+  background-color: var(--background);
+  background-image: radial-gradient(
+      ellipse at 6% 100%,
+      var(--sky),
+      transparent 55%
+    ),
+    linear-gradient(125deg, var(--sky), var(--background) 46%, var(--shade));
+  background-attachment: fixed;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  body {
+    background-image: none;
+  }
+}
+
+.glass-panel {
+  background: var(--panel);
+  border-radius: var(--radius-3xl);
+  box-shadow: var(--glass-shadow);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.glass-float {
+  background: var(--float);
+  color: var(--foreground);
+  border-radius: var(--radius-3xl);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--frost);
+}
+.glass-track {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+  background: var(--film);
+  border-radius: 9999px;
+  box-shadow: var(--glass-shadow);
+}
+:where(.glass-item, .glass-button, .glass-icon) {
+  display: inline-flex;
+}
+.glass-item,
+.glass-button,
+.glass-icon {
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  min-height: 2.375rem;
+  padding: 0.375rem 1rem;
+  border-radius: 9999px;
+  font-weight: 500;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+  transition: color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+.glass-button,
+.glass-icon {
+  background: var(--action);
+  box-shadow: var(--glass-shadow);
+  color: var(--foreground);
+}
+.glass-button {
+  font-weight: 600;
+  border: 1px solid var(--border);
+}
+.glass-icon {
+  padding: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.glass-icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.glass-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+@media (hover: hover) {
+  .glass-item:hover {
+    background: var(--film);
+  }
+  .glass-button:enabled:hover,
+  a.glass-button:hover,
+  .glass-icon:hover {
+    background: var(--selected);
+  }
+}
+.glass-item:is([aria-current='page'], [aria-pressed='true']) {
+  background: var(--selected);
+  color: var(--primary);
+  box-shadow: var(--rim), 0 2px 6px rgb(37 47 57 / 12%);
+}
+.glass-track[role='group'] {
+  min-width: 0;
+}
+.glass-item:focus-visible {
+  outline-offset: -2px;
+}
+
+input.glass-field,
+.glass-search {
+  background: var(--film);
+  color: var(--foreground);
+  border: 0;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--glass-shadow), inset 0 0 0 1px var(--border);
+  width: 100%;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  font-weight: 400;
+}
+input.glass-field:focus,
+.glass-search:focus-within {
+  outline: 2px solid transparent;
+  background: var(--selected);
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+.glass-search {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.375rem 0.375rem 0.375rem 1.125rem;
+  color: var(--muted-foreground);
+}
+.glass-search input,
+.glass-search input:focus {
+  background: none;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  color: var(--foreground);
+}
+.glass-search > svg {
+  flex-shrink: 0;
+}
+.glass-search input::placeholder,
+input.glass-field::placeholder {
+  color: var(--muted-foreground);
+}
+.glass-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.glass-search input:placeholder-shown + button {
+  display: none;
+}
+.glass-search input:not(:placeholder-shown) ~ kbd {
+  display: none;
+}
+.glass-search .glass-button {
+  min-height: 2.625rem;
+  padding-inline: 1.375rem;
+}
+@media (max-width: 480px) {
+  .glass-search {
+    gap: 0.375rem;
+    padding-left: 0.75rem;
+  }
+  .glass-search .glass-button {
+    padding-inline: 0.875rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-button,
+  .glass-icon,
+  .glass-item {
+    transition: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+@media (forced-colors: active) {
+  .glass-item:is([aria-current='page'], [aria-pressed='true']) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .glass-button,
+  .glass-icon,
+  .glass-field,
+  .glass-search {
+    border: 1px solid CanvasText;
+  }
+}
+
+.sidebar-links .glass-item {
+  justify-content: flex-start;
+  min-height: 2.875rem;
+  font-size: 0.9375rem;
+  padding: 0.5rem 0.875rem;
+  gap: 0.875rem;
+}
+.sidebar-links .glass-item:nth-child(2) {
+  margin-bottom: 1rem;
+}
+.mobile-dock {
+  bottom: calc(0.5rem + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--float) 90%, transparent);
+}
+.mobile-dock .glass-item {
+  flex: 1;
+  flex-direction: column;
+  gap: 0.1875rem;
+  font-size: 0.75rem;
+  padding: 0.375rem 0;
+  border-radius: 1.125rem;
+}
+.poster-frame {
+  box-shadow: 0 4px 10px rgb(35 46 56 / 12%);
+}
+.poster-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%),
+    inset 0 0 0 1px rgb(35 46 56 / 12%);
+}
+
+/* Keep the existing MoonTV illustration clear of the controls. */
+.moon-bay {
+  background: linear-gradient(105deg, var(--sky), var(--shade));
+  container-type: inline-size;
+}
+.moon-bay::before,
+.login-art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: url('/moon-bay.svg') 76% 58% / cover no-repeat;
+  filter: grayscale(0.65) brightness(1.2);
+}
+.moon-bay::before {
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(0 0 0 / 7%) 30%,
+    black 78%
+  );
+}
+.dark .moon-bay::before,
+.dark .login-art::before {
+  filter: grayscale(0.52) brightness(0.8);
+}
+.moon-bay .glass-search {
+  background: color-mix(in srgb, var(--float) 78%, transparent);
+}
+.moon-bay .glass-search:focus-within {
+  background: var(--float);
+}
+.mood-actions .glass-button {
+  padding-inline: 0.875rem;
+}
+.mood-actions .mood-button {
+  background: var(--film);
+  border-color: transparent;
+  font-weight: 500;
+}
+.mood-actions .mood-button:hover {
+  background: var(--selected);
+}
+@container (max-width: 650px) {
+  .moon-bay .mood-button {
+    background: var(--float);
+  }
+}
+@container (max-width: 420px) {
+  .mood-actions {
+    gap: 0.375rem;
+  }
+  .mood-actions .glass-button {
+    padding-inline: 0.5rem;
+    gap: 0.3125rem;
+    font-size: 0.8125rem;
+  }
+  .moon-bay .glass-search input {
+    font-size: 0.875rem;
+  }
+}
+@container (max-width: 310px) {
+  .mood-actions .mood-icon {
+    display: none;
+  }
+}
+@media (max-width: 640px), (min-width: 768px) and (max-width: 960px) {
+  .moon-bay::before {
+    background-position: 82% center;
+    mask-image: linear-gradient(
+      110deg,
+      transparent 1%,
+      rgb(0 0 0 / 12%) 40%,
+      black
+    );
+  }
+  .moon-bay .glass-search {
+    background: var(--float);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .mobile-dock,
+  .moon-bay .glass-search {
+    background: var(--float);
+  }
+  .moon-bay::before,
+  .moon-trail {
+    display: none;
+  }
+}
+.login-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    180deg,
+    rgb(11 26 36 / 48%),
+    transparent 35%,
+    transparent 60%,
+    rgb(11 26 36 / 92%)
+  );
+}
+.login-art::before {
+  background-position: 81% center;
+}
+@media (max-width: 767px) {
+  .login-art::before {
+    background-position: 75% 50%;
+  }
+}

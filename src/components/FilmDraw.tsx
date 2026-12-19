@@ -67,7 +67,7 @@ export default function FilmDraw({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className='film-draw m-auto w-[min(92vw,30rem)] overflow-y-auto rounded-3xl bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/70 backdrop:backdrop-blur-sm dark:bg-slate-900 dark:text-slate-50'
+      className='film-draw m-auto w-[min(92vw,30rem)] overflow-y-auto glass-float p-0 backdrop:bg-slate-950/40 backdrop:backdrop-blur-sm'
     >
       <div className='p-5 sm:p-7'>
         <div className='flex items-center justify-between'>
@@ -75,7 +75,7 @@ export default function FilmDraw({
             id='draw-heading'
             className='flex items-center gap-2 text-xl font-bold'
           >
-            <Ticket className='text-teal-600 dark:text-teal-300' />
+            <Ticket className='text-slate-600 dark:text-slate-300' />
             今晚的电影票
           </h2>
           <button
@@ -86,13 +86,13 @@ export default function FilmDraw({
             <X size={18} />
           </button>
         </div>
-        <div className='my-5 flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800'>
+        <div className='glass-track my-5 w-full'>
           {pools.map((p) => (
             <button
               key={p}
               aria-pressed={pool === p}
               onClick={() => change(p, unwatched)}
-              className='flex-1 rounded-lg py-2 text-sm font-medium aria-pressed:bg-white aria-pressed:text-teal-700 aria-pressed:shadow-sm dark:aria-pressed:bg-slate-700 dark:aria-pressed:text-teal-200'
+              className='glass-item flex-1 !px-0'
             >
               {p}
             </button>
@@ -102,13 +102,13 @@ export default function FilmDraw({
           {pick ? (
             <div
               key={identity(pick)}
-              className='draw-ticket flex items-center gap-4 bg-teal-50 p-4 dark:bg-teal-900/30'
+              className='draw-ticket flex items-center gap-4 bg-[var(--film)] p-4'
             >
               <div className='relative aspect-[2/3] w-[37%] shrink-0 overflow-hidden rounded-lg shadow-md'>
                 <Poster src={pick.poster} title={pick.title} year={pick.year} />
               </div>
               <div className='min-w-0'>
-                <p className='text-xs font-semibold text-teal-700 dark:text-teal-300'>
+                <p className='text-xs font-semibold text-[var(--primary)]'>
                   {categories[pick.category].label}
                   {pick.year && pick.year !== 'unknown' && ' · ' + pick.year}
                   {pick.rate && ' · ★ ' + pick.rate}
@@ -123,7 +123,7 @@ export default function FilmDraw({
                 )}
                 <Link
                   href={'/search?q=' + encodeURIComponent(pick.title)}
-                  className='mt-3 inline-flex items-center gap-1 text-xs text-teal-800 hover:underline dark:text-teal-300'
+                  className='mt-3 inline-flex items-center gap-1 text-xs text-slate-800 hover:underline dark:text-slate-300'
                 >
                   <Search size={14} />
                   查找片源
@@ -141,7 +141,7 @@ export default function FilmDraw({
         <div className='my-5 flex items-center justify-between text-sm text-slate-600 dark:text-slate-300'>
           <label className='flex cursor-pointer items-center gap-2'>
             <input
-              className='h-4 w-4 accent-teal-700'
+              className='h-4 w-4 accent-slate-700'
               type='checkbox'
               checked={unwatched}
               onChange={(e) => change(pool, e.target.checked)}
@@ -154,22 +154,19 @@ export default function FilmDraw({
           <button
             onClick={() => setHistory((h) => choose(items, h))}
             disabled={items.length < 2}
-            className='flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 py-3 text-sm font-semibold hover:bg-slate-500/10 disabled:opacity-40 dark:border-slate-600'
+            className='glass-button flex-1 py-3'
           >
             <RotateCw size={16} />
             再抽一部
           </button>
           {pick ? (
-            <Link
-              href={playbackUrl(pick)}
-              className='flex flex-1 items-center justify-center gap-2 rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white hover:bg-teal-800'
-            >
+            <Link href={playbackUrl(pick)} className='glass-button flex-1 py-3'>
               <Play fill='currentColor' size={16} />
               就看这部
             </Link>
           ) : (
             <button
-              className='flex flex-1 items-center justify-center gap-2 rounded-xl bg-teal-700 text-sm text-white'
+              className='glass-button flex-1'
               onClick={() => change('随心', false)}
             >
               <Dice5 size={16} />
