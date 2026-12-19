@@ -304,7 +304,7 @@ export const UserMenu: React.FC = () => {
         <div className='px-3 py-2.5 border-b border-gray-200 dark:border-gray-700 bg-[var(--film)]'>
           <div className='space-y-1'>
             <div className='flex items-center justify-between'>
-              <span className='text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider'>
+              <span className='text-xs font-medium text-[var(--muted-foreground)] uppercase tracking-wider'>
                 当前用户
               </span>
               <span
@@ -323,7 +323,7 @@ export const UserMenu: React.FC = () => {
               <div className='font-semibold text-gray-900 dark:text-gray-100 text-sm truncate'>
                 {authInfo?.username || '本机用户'}
               </div>
-              <div className='text-[10px] text-gray-400 dark:text-gray-500'>
+              <div className='text-[10px] text-[var(--muted-foreground)]'>
                 数据存储：
                 {storageType === 'localstorage' ? '本地' : storageType}
               </div>
@@ -338,7 +338,7 @@ export const UserMenu: React.FC = () => {
             onClick={handleSettings}
             className='w-full px-3 py-2 text-left flex items-center gap-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-sm'
           >
-            <Settings className='w-4 h-4 text-gray-500 dark:text-gray-400' />
+            <Settings className='w-4 h-4 text-[var(--muted-foreground)]' />
             <span className='font-medium'>设置</span>
           </button>
 
@@ -348,7 +348,7 @@ export const UserMenu: React.FC = () => {
               onClick={handleAdminPanel}
               className='w-full px-3 py-2 text-left flex items-center gap-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-sm'
             >
-              <Shield className='w-4 h-4 text-gray-500 dark:text-gray-400' />
+              <Shield className='w-4 h-4 text-[var(--muted-foreground)]' />
               <span className='font-medium'>管理面板</span>
             </button>
           )}
@@ -359,7 +359,7 @@ export const UserMenu: React.FC = () => {
               onClick={handleChangePassword}
               className='w-full px-3 py-2 text-left flex items-center gap-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-sm'
             >
-              <KeyRound className='w-4 h-4 text-gray-500 dark:text-gray-400' />
+              <KeyRound className='w-4 h-4 text-[var(--muted-foreground)]' />
               <span className='font-medium'>修改密码</span>
             </button>
           )}
@@ -370,7 +370,7 @@ export const UserMenu: React.FC = () => {
           {/* 登出按钮 */}
           <button
             onClick={handleLogout}
-            className='w-full px-3 py-2 text-left flex items-center gap-2.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors text-sm'
+            className='w-full px-3 py-2 text-left flex items-center gap-2.5 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors text-sm'
           >
             <LogOut className='w-4 h-4' />
             <span className='font-medium'>登出</span>
@@ -384,7 +384,7 @@ export const UserMenu: React.FC = () => {
             onClick={() =>
               window.open(PROJECT_URL, '_blank', 'noopener,noreferrer')
             }
-            className='w-full px-3 py-2 text-center flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors text-xs'
+            className='w-full px-3 py-2 text-center flex items-center justify-center text-[var(--muted-foreground)] hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors text-xs'
           >
             <div className='flex items-center gap-1'>
               <span className='font-mono'>v{CURRENT_VERSION}</span>
@@ -434,7 +434,7 @@ export const UserMenu: React.FC = () => {
             </h3>
             <button
               onClick={handleResetSettings}
-              className='px-2 py-1 text-xs text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 border border-red-200 hover:border-red-300 dark:border-red-800 dark:hover:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors'
+              className='px-2 py-1 text-xs text-red-700 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 border border-red-200 hover:border-red-300 dark:border-red-800 dark:hover:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors'
               title='重置为默认设置'
             >
               重置
@@ -442,7 +442,7 @@ export const UserMenu: React.FC = () => {
           </div>
           <button
             onClick={handleCloseSettings}
-            className='w-8 h-8 p-1 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors'
+            className='w-8 h-8 p-1 rounded-full flex items-center justify-center text-[var(--muted-foreground)] hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors'
             aria-label='关闭设置'
           >
             <X className='w-full h-full' />
@@ -457,7 +457,7 @@ export const UserMenu: React.FC = () => {
               <h4 className='text-sm font-medium text-gray-700 dark:text-gray-300'>
                 默认聚合搜索结果
               </h4>
-              <p className='text-xs text-gray-500 dark:text-gray-400 mt-1'>
+              <p className='text-xs text-[var(--muted-foreground)] mt-1'>
                 搜索时默认按标题和年份聚合显示结果
               </p>
             </div>
@@ -482,7 +482,7 @@ export const UserMenu: React.FC = () => {
               <h4 className='text-sm font-medium text-gray-700 dark:text-gray-300'>
                 启用优选和测速
               </h4>
-              <p className='text-xs text-gray-500 dark:text-gray-400 mt-1'>
+              <p className='text-xs text-[var(--muted-foreground)] mt-1'>
                 如出现播放器劫持问题可关闭
               </p>
             </div>
@@ -510,7 +510,7 @@ export const UserMenu: React.FC = () => {
 
         {/* 底部说明 */}
         <div className='mt-6 pt-4 border-t border-gray-200 dark:border-gray-700'>
-          <p className='text-xs text-gray-500 dark:text-gray-400 text-center'>
+          <p className='text-xs text-[var(--muted-foreground)] text-center'>
             设置仅保存在当前浏览器，切换线路立即生效
           </p>
         </div>
@@ -543,7 +543,7 @@ export const UserMenu: React.FC = () => {
           </h3>
           <button
             onClick={handleCloseChangePassword}
-            className='w-8 h-8 p-1 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors'
+            className='w-8 h-8 p-1 rounded-full flex items-center justify-center text-[var(--muted-foreground)] hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors'
             aria-label='关闭修改密码'
           >
             <X className='w-full h-full' />
@@ -584,7 +584,7 @@ export const UserMenu: React.FC = () => {
 
           {/* 错误信息 */}
           {passwordError && (
-            <div className='text-red-500 text-sm bg-red-50 dark:bg-red-900/20 p-3 rounded-md border border-red-200 dark:border-red-800'>
+            <div className='text-red-700 dark:text-red-300 text-sm bg-red-50 dark:bg-red-900/20 p-3 rounded-md border border-red-200 dark:border-red-800'>
               {passwordError}
             </div>
           )}
@@ -610,7 +610,7 @@ export const UserMenu: React.FC = () => {
 
         {/* 底部说明 */}
         <div className='mt-4 pt-4 border-t border-gray-200 dark:border-gray-700'>
-          <p className='text-xs text-gray-500 dark:text-gray-400 text-center'>
+          <p className='text-xs text-[var(--muted-foreground)] text-center'>
             修改密码后需要重新登录
           </p>
         </div>

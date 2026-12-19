@@ -257,7 +257,7 @@ function LoginPageClient() {
                   {sentTo && (
                     <p
                       role='status'
-                      className='mt-2 break-all text-xs text-slate-500'
+                      className='mt-2 break-all text-xs text-[var(--muted-foreground)]'
                     >
                       已发送至 {sentTo}，10 分钟内有效。
                     </p>
@@ -266,7 +266,7 @@ function LoginPageClient() {
               </>
             )}
             {error && (
-              <p role='alert' className='text-rose-600 dark:text-rose-300'>
+              <p role='alert' className='text-rose-900 dark:text-rose-300'>
                 {error}
               </p>
             )}

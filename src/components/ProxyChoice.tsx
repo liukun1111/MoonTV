@@ -87,7 +87,7 @@ export default function ProxyChoice({ kind }: { kind: ProxyKind }) {
             </button>
           </div>
           <p
-            className='mt-2 text-xs leading-5 text-gray-500 dark:text-gray-400'
+            className='mt-2 text-xs leading-5 text-[var(--muted-foreground)]'
             role='status'
           >
             {applied
@@ -100,7 +100,7 @@ export default function ProxyChoice({ kind }: { kind: ProxyKind }) {
           </p>
         </form>
       ) : (
-        <p className='text-xs leading-5 text-gray-500 dark:text-gray-400'>
+        <p className='text-xs leading-5 text-[var(--muted-foreground)]'>
           {!isImage
             ? '由本站获取豆瓣片单和评分，无需填写地址。'
             : mode === 'direct'
