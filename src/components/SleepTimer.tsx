@@ -75,8 +75,8 @@ export default function SleepTimer({
   const seconds =
     typeof timer === 'number' ? Math.ceil(Math.max(0, timer - now) / 1000) : 0;
   return (
-    <label className='inline-flex items-center gap-1 rounded-full border border-slate-300/60 bg-white/80 px-3 text-xs dark:border-slate-700 dark:bg-slate-800'>
-      <MoonStar size={15} className='text-teal-700 dark:text-teal-300' />
+    <label className='glass-track gap-1 px-3 text-sm'>
+      <MoonStar size={15} className='text-slate-700 dark:text-slate-300' />
       <select
         aria-label='睡眠定时'
         className='cursor-pointer border-0 bg-transparent py-2 pl-1 text-xs font-medium dark:[&>option]:bg-slate-800'

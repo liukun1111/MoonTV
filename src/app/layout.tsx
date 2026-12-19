@@ -3,6 +3,7 @@
 import type { Metadata, Viewport } from 'next';
 
 import './globals.css';
+import './glass.css';
 import 'sweetalert2/dist/sweetalert2.min.css';
 
 import { getConfig } from '@/lib/config';
@@ -31,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#000000',
+  themeColor: '#e5e9e9',
   viewportFit: 'cover',
 };
 
@@ -102,7 +103,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className='font-primary min-h-screen text-gray-900 dark:text-gray-200'>
+      <body className='min-h-screen font-sans'>
         <ThemeProvider
           attribute='class'
           defaultTheme='system'

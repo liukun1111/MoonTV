@@ -28,13 +28,13 @@ const PageLayout = ({ children, activePath = '/' }: PageLayoutProps) => {
         <div className='relative min-w-0 flex-1 transition-all duration-300'>
           {/* 桌面端左上角返回按钮 */}
           {['/play'].includes(activePath) && (
-            <div className='absolute top-3 left-1 z-20 hidden md:flex'>
+            <div className='absolute top-3 left-2 z-20 hidden md:flex'>
               <BackButton />
             </div>
           )}
 
           {/* 桌面端顶部按钮 */}
-          <div className='absolute -top-11 left-2 md:top-2 md:left-auto md:right-3 z-20 flex items-center gap-1'>
+          <div className='absolute -top-12 left-2 md:top-6 md:left-auto md:right-8 lg:right-12 z-20 flex items-center gap-3'>
             <div className={activePath === '/play' ? 'ml-12 md:ml-0' : ''}>
               <CloudSync />
             </div>

@@ -25,7 +25,7 @@ export default function AdultShelf() {
               </p>
               <button
                 onClick={() => document.getElementById('searchInput')?.focus()}
-                className='mt-3 inline-flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2 text-sm font-medium text-white'
+                className='glass-button mt-3'
               >
                 <Search size={15} />
                 搜索专区

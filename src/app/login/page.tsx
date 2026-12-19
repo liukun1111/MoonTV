@@ -2,14 +2,7 @@
 
 'use client';
 
-import {
-  AlertCircle,
-  ArrowRight,
-  CheckCircle,
-  Eye,
-  EyeOff,
-  MoonStar,
-} from 'lucide-react';
+import { AlertCircle, CheckCircle, Eye, EyeOff, MoonStar } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 
@@ -79,8 +72,7 @@ type Settings = {
   AllowRegister: boolean;
   RequireEmail: boolean;
 };
-const inputClass =
-  'mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-base font-normal dark:bg-slate-800 dark:border-slate-700';
+const inputClass = 'glass-field mt-2';
 
 function LoginPageClient() {
   const search = useSearchParams();
@@ -200,36 +192,28 @@ function LoginPageClient() {
       <div className='absolute top-3 right-4'>
         <ThemeToggle />
       </div>
-      <div className='grid w-full max-w-[940px] overflow-hidden rounded-3xl bg-white shadow-2xl shadow-slate-900/10 dark:bg-slate-900 md:grid-cols-2'>
-        <div
-          className='relative flex min-h-[155px] flex-col justify-between bg-[#092633] p-7 text-white md:min-h-[550px] md:p-10'
-          style={{
-            backgroundImage:
-              "linear-gradient(0deg,#061e2f 0%,transparent 48%), url('/moon-bay.svg')",
-            backgroundSize: 'cover',
-            backgroundPosition: '82% center',
-          }}
-        >
+      <div className='glass-panel grid w-full max-w-[940px] overflow-hidden p-2 md:grid-cols-2'>
+        <div className='login-art relative isolate flex min-h-[155px] flex-col justify-between overflow-hidden rounded-2xl p-7 text-white md:min-h-[530px] md:p-10'>
           <div className='flex items-center gap-2 text-xl font-semibold tracking-tight'>
-            <MoonStar className='text-teal-200' />
+            <MoonStar aria-hidden />
             {siteName}
           </div>
           <div className='hidden md:block'>
-            <p className='mb-3 text-3xl font-bold'>
+            <p className='mb-3 text-3xl font-semibold tracking-tight'>
               {cloud ? '换个屏幕，接着看。' : '今晚，看点什么？'}
             </p>
-            <p className='text-sm text-teal-50'>
+            <p className='text-sm text-white/90'>
               {cloud
                 ? '收藏和观看进度，随账号同步到每台设备。'
                 : '收藏和观看记录保存在当前浏览器。'}
             </p>
           </div>
         </div>
-        <div className='flex flex-col justify-center p-7 sm:p-12'>
-          <h1 className='text-3xl font-bold'>
+        <div className='flex flex-col justify-center px-5 py-8 sm:p-12'>
+          <h1 className='text-3xl font-semibold tracking-tight'>
             {register ? '创建账号' : '欢迎回来'}
           </h1>
-          <p className='mt-3 mb-7 text-sm text-slate-500 dark:text-slate-400'>
+          <p className='mt-3 mb-7 text-sm text-[var(--muted-foreground)]'>
             {!settings
               ? '正在读取站点设置…'
               : register
@@ -264,7 +248,7 @@ function LoginPageClient() {
               <label className='block'>
                 密码
                 <input
-                  className={inputClass + ' pr-12'}
+                  className={inputClass + ' !pr-12'}
                   name='password'
                   type={visible ? 'text' : 'password'}
                   required
@@ -276,7 +260,7 @@ function LoginPageClient() {
               </label>
               <button
                 type='button'
-                className='absolute right-3 bottom-4 text-slate-500'
+                className='absolute bottom-0 right-0 flex h-12 w-12 items-center justify-center text-[var(--muted-foreground)]'
                 aria-label={visible ? '隐藏密码' : '显示密码'}
                 onClick={() => setVisible(!visible)}
               >
@@ -330,7 +314,7 @@ function LoginPageClient() {
                       type='button'
                       onClick={sendCode}
                       disabled={busy || sending || cooldown > 0}
-                      className='shrink-0 rounded-xl px-3 font-semibold text-teal-800 bg-teal-50 disabled:opacity-60'
+                      className='glass-button'
                     >
                       {sending
                         ? '发送中…'
@@ -357,16 +341,15 @@ function LoginPageClient() {
             )}
             <button
               disabled={busy || sending || !settings}
-              className='flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3.5 font-semibold text-white hover:bg-teal-800 disabled:opacity-60'
+              className='glass-button min-h-[48px] w-full'
             >
               {busy ? '请稍候…' : register ? '注册并登录' : '登录'}
-              <ArrowRight size={17} />
             </button>
           </form>
           {cloud && settings?.AllowRegister && (
             <button
               disabled={busy || sending}
-              className='mt-6 text-sm font-semibold text-teal-700 dark:text-teal-300'
+              className='mt-6 text-sm font-semibold text-[var(--primary)] hover:underline'
               onClick={() => {
                 setRegister(!register);
                 setSentTo('');

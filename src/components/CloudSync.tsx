@@ -88,7 +88,7 @@ export default function CloudSync() {
         'inline-flex items-center gap-1.5 rounded-full px-2 py-2 text-xs ' +
         (state === 'error'
           ? 'text-amber-700 dark:text-amber-300'
-          : 'text-teal-700 hover:bg-teal-500/10 dark:text-teal-300')
+          : 'text-slate-700 hover:bg-slate-500/10 dark:text-slate-300')
       }
     >
       <Icon size={18} className={state === 'busy' ? 'animate-spin' : ''} />

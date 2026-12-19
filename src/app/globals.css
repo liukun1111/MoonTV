@@ -13,40 +13,12 @@
   }
 }
 
-:root {
-  --foreground-rgb: 255, 255, 255;
-}
-
 html,
 body {
   height: 100%;
   overflow-x: hidden;
   /* 阻止 iOS Safari 拉动回弹 */
   overscroll-behavior: none;
-}
-
-body {
-  color: rgb(var(--foreground-rgb));
-}
-
-html:not(.dark) body {
-  background: #f5f8f8;
-}
-html.dark body {
-  background: #09141d;
-}
-:focus-visible {
-  outline: 3px solid #14b8a6;
-  outline-offset: 3px;
-}
-.moon-bay {
-  background: linear-gradient(90deg, #092534 0%, #092534e8 26%, transparent 71%),
-    url('/moon-bay.svg') right 58% / cover no-repeat #092534;
-}
-@media (max-width: 640px) {
-  .moon-bay {
-    background-position: center, right 10% center;
-  }
 }
 /* 自定义滚动条样式 */
 ::-webkit-scrollbar {

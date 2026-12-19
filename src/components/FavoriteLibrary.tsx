@@ -36,11 +36,11 @@ export default function FavoriteLibrary({
   if (!all.length)
     return (
       <div className='flex flex-col items-center gap-4 py-14'>
-        <Bookmark className='text-teal-600' size={35} />
+        <Bookmark className='text-slate-600' size={35} />
         <p>还没有收藏，遇到喜欢的影片就点一下收藏。</p>
         <Link
           href={adult ? '/adult' : '/search'}
-          className='text-teal-700 dark:text-teal-300'
+          className='text-[var(--primary)]'
         >
           去搜索影片
         </Link>
@@ -61,13 +61,13 @@ export default function FavoriteLibrary({
     );
   return (
     <section>
-      <div className='mb-4 flex flex-wrap items-center gap-1 text-sm'>
+      <div className='glass-track mb-4 max-w-full flex-wrap'>
         {['全部', '想看', '在看', '已看完'].map((tab) => (
           <button
             key={tab}
             onClick={() => setStatus(tab)}
             aria-pressed={status === tab}
-            className='rounded-xl px-2.5 py-2 font-medium aria-pressed:bg-teal-700 aria-pressed:text-white sm:px-4'
+            className='glass-item !px-2 sm:!px-4'
           >
             {tab}{' '}
             <span className='text-xs opacity-75'>
@@ -83,13 +83,13 @@ export default function FavoriteLibrary({
         <input
           aria-label='筛选收藏'
           placeholder='按片名、来源或年份筛选'
-          className='min-w-0 flex-1 basis-52 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800'
+          className='glass-field flex-1 basis-52'
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
         <select
           aria-label='收藏排序'
-          className='rounded-lg bg-transparent p-2'
+          className='rounded-full bg-[var(--film)] py-2 pl-4 pr-9 dark:[&>option]:bg-slate-800'
           value={order}
           onChange={(e) => setOrder(e.target.value)}
         >
