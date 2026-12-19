@@ -66,20 +66,23 @@ const nextConfig = {
 
 const withPWA = require('next-pwa')({
   dest: 'public',
-  // 账号数据不能使用按 URL 共享的离线响应。
+  // App Router 使用 main-app，交由 SiteProvider 在浏览器中注册。
+  register: false,
+  disable: process.env.NODE_ENV === 'development',
+  cacheStartUrl: false,
+  dynamicStartUrl: false,
+  // 构建产物 app-build-manifest.json 不对外提供，缓存它会中断安装。
+  buildExcludes: [/^app-build-manifest\.json$/],
+  publicExcludes: ['!noprecache/**/*', '!screenshot*.png', '!manifest.json'],
+  // 只预缓存静态界面。登录态页面、接口和影音数据均不写入共享的离线缓存。
   runtimeCaching: [
     {
-      urlPattern: ({ sameOrigin, url }) =>
-        sameOrigin &&
-        (url.pathname.startsWith('/api/') ||
-          url.pathname === '/adult' ||
-          url.pathname.startsWith('/adult/')),
+      urlPattern: ({ sameOrigin, request }) =>
+        sameOrigin && request.mode === 'navigate',
       handler: 'NetworkOnly',
+      options: { precacheFallback: { fallbackURL: '/offline.html' } },
     },
-    ...require('next-pwa/cache'),
   ],
-  disable: process.env.NODE_ENV === 'development',
-  register: true,
   skipWaiting: true,
 });
 

@@ -1,493 +1,251 @@
-/* eslint-disable no-console,react-hooks/exhaustive-deps,@typescript-eslint/no-explicit-any */
-
 'use client';
 
+import { Film, RefreshCw } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 
 import { getDoubanCategories, getDoubanList } from '@/lib/douban.client';
-import { DoubanItem, DoubanResult } from '@/lib/types';
+import { categories, Category, curated } from '@/lib/screening';
+import { DoubanItem } from '@/lib/types';
 
-import DoubanCardSkeleton from '@/components/DoubanCardSkeleton';
 import DoubanCustomSelector from '@/components/DoubanCustomSelector';
 import DoubanSelector from '@/components/DoubanSelector';
 import PageLayout from '@/components/PageLayout';
+import ParticleLoader from '@/components/ParticleLoader';
 import { useProxyUrl } from '@/components/SiteProvider';
 import VideoCard from '@/components/VideoCard';
 
-function DoubanPageClient() {
-  const searchParams = useSearchParams();
+type Custom = { name: string; query: string; type: 'movie' | 'tv' };
+type Section = Category | 'custom';
+const pageLimit = 25;
+
+function Results({
+  type,
+  primary,
+  secondary,
+}: {
+  type: Section;
+  primary: string;
+  secondary: string;
+}) {
+  const [items, setItems] = useState<DoubanItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const [more, setMore] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const standard =
+    type !== 'custom' &&
+    primary === categories[type].category &&
+    secondary === categories[type].type;
+  const kind = type === 'custom' ? primary : type;
+
+  // 每次切换分类或线路都会卸载旧列表，过期的请求不能覆盖新页面。
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    const run = async () => {
+      const options = { pageLimit, pageStart: offset, quiet: true };
+      try {
+        const data =
+          type === 'custom'
+            ? await getDoubanList({ ...options, tag: secondary, type: primary })
+            : await getDoubanCategories({
+                ...options,
+                kind: categories[type].kind,
+                category: primary,
+                type: secondary,
+              });
+        if (!active) return;
+        if (data.code !== 200 || !Array.isArray(data.list)) throw new Error();
+        setItems((old) => (offset ? [...old, ...data.list] : data.list));
+        setMore(data.list.length === pageLimit);
+      } catch {
+        if (active) setFailed(true);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    const delay = window.setTimeout(run, 100);
+    return () => {
+      active = false;
+      clearTimeout(delay);
+    };
+  }, [offset, retry, type, primary, secondary]);
+
+  useEffect(() => {
+    const target = sentinel.current;
+    if (!target || !more || loading || failed || !window.IntersectionObserver)
+      return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        setLoading(true);
+        setOffset((n) => n + pageLimit);
+      },
+      { rootMargin: '180px' }
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [more, loading, failed]);
+
+  const refresh = (
+    <button
+      className='more-link'
+      disabled={loading}
+      onClick={() => setRetry((n) => n + 1)}
+    >
+      <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+      重新加载
+    </button>
+  );
+  if (!items.length && loading)
+    return (
+      <div className='search-loading'>
+        <ParticleLoader label='正在加载片单' />
+      </div>
+    );
+  if (!items.length && !standard)
+    return (
+      <div className='empty-state'>
+        <Film size={36} />
+        <h2>{failed ? '暂时无法获取片单' : '暂无符合条件的影片'}</h2>
+        {refresh}
+      </div>
+    );
+  const list = items.length
+    ? items
+    : curated.filter((i) => i.category === type).map((i) => ({ ...i, id: '' }));
+  return (
+    <>
+      {!items.length && (
+        <div className='catalog-note'>
+          <span>暂时没有热门榜单，先看看精选片单</span>
+          {refresh}
+        </div>
+      )}
+      <div className='media-grid'>
+        {list.map((item, index) => (
+          <VideoCard
+            priority={index < 6}
+            key={(item.id || item.title) + '-' + index}
+            title={item.title}
+            poster={item.poster}
+            year={item.year}
+            douban_id={item.id}
+            rate={item.rate}
+            type={kind}
+            from='douban'
+          />
+        ))}
+      </div>
+      {more && (
+        <div className='catalog-end' ref={sentinel}>
+          {loading ? (
+            <ParticleLoader compact label='正在加载更多' />
+          ) : failed ? (
+            refresh
+          ) : (
+            <button
+              className='glass-button'
+              onClick={() => {
+                setLoading(true);
+                setOffset((n) => n + pageLimit);
+              }}
+            >
+              加载更多
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Catalog({ type }: { type: Section }) {
   const proxy = useProxyUrl('douban');
-  const generation = useRef(0);
-  const [doubanData, setDoubanData] = useState<DoubanItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [currentPage, setCurrentPage] = useState(0);
-  const [hasMore, setHasMore] = useState(true);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [selectorsReady, setSelectorsReady] = useState(false);
-  const observerRef = useRef<IntersectionObserver | null>(null);
-  const loadingRef = useRef<HTMLDivElement>(null);
-  const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  const type = searchParams.get('type') || 'movie';
-
-  // 获取 runtimeConfig 中的自定义分类数据
-  const [customCategories, setCustomCategories] = useState<
-    Array<{ name: string; type: 'movie' | 'tv'; query: string }>
-  >([]);
-
-  // 选择器状态 - 完全独立，不依赖URL参数
-  const [primarySelection, setPrimarySelection] = useState<string>(() => {
-    return type === 'movie' ? '热门' : '';
-  });
-  const [secondarySelection, setSecondarySelection] = useState<string>(() => {
-    if (type === 'movie') return '全部';
-    if (type === 'tv') return 'tv';
-    if (type === 'show') return 'show';
-    return '全部';
-  });
-
-  // 获取自定义分类数据
+  const [custom, setCustom] = useState<Custom[]>();
+  const [primary, setPrimary] = useState<string>(
+    type === 'custom' ? '' : categories[type].category
+  );
+  const [secondary, setSecondary] = useState<string>(
+    type === 'custom' ? '' : categories[type].type
+  );
   useEffect(() => {
-    const runtimeConfig = (window as any).RUNTIME_CONFIG;
-    if (runtimeConfig?.CUSTOM_CATEGORIES?.length > 0) {
-      setCustomCategories(runtimeConfig.CUSTOM_CATEGORIES);
+    if (type !== 'custom') return;
+    const config = (
+      window as Window & { RUNTIME_CONFIG?: { CUSTOM_CATEGORIES?: Custom[] } }
+    ).RUNTIME_CONFIG;
+    const list = config?.CUSTOM_CATEGORIES ?? [];
+    const first = list.find((c) => c.type === 'movie') || list[0];
+    setCustom(list);
+    if (first) {
+      setPrimary(first.type);
+      setSecondary(first.query);
     }
-  }, []);
-
-  // 初始化时标记选择器为准备好状态
-  useEffect(() => {
-    // 短暂延迟确保初始状态设置完成
-    const timer = setTimeout(() => {
-      setSelectorsReady(true);
-    }, 50);
-
-    return () => clearTimeout(timer);
-  }, []); // 只在组件挂载时执行一次
-
-  // type变化时立即重置selectorsReady（最高优先级）
-  useEffect(() => {
-    setSelectorsReady(false);
-    setLoading(true); // 立即显示loading状态
   }, [type]);
 
-  // 当type变化时重置选择器状态
-  useEffect(() => {
-    if (type === 'custom' && customCategories.length > 0) {
-      // 自定义分类模式：优先选择 movie，如果没有 movie 则选择 tv
-      const types = Array.from(
-        new Set(customCategories.map((cat) => cat.type))
-      );
-      if (types.length > 0) {
-        // 优先选择 movie，如果没有 movie 则选择 tv
-        let selectedType = types[0]; // 默认选择第一个
-        if (types.includes('movie')) {
-          selectedType = 'movie';
-        } else {
-          selectedType = 'tv';
-        }
-        setPrimarySelection(selectedType);
-
-        // 设置选中类型的第一个分类的 query 作为二级选择
-        const firstCategory = customCategories.find(
-          (cat) => cat.type === selectedType
-        );
-        if (firstCategory) {
-          setSecondarySelection(firstCategory.query);
-        }
-      }
-    } else {
-      // 原有逻辑
-      if (type === 'movie') {
-        setPrimarySelection('热门');
-        setSecondarySelection('全部');
-      } else if (type === 'tv') {
-        setPrimarySelection('');
-        setSecondarySelection('tv');
-      } else if (type === 'show') {
-        setPrimarySelection('');
-        setSecondarySelection('show');
-      } else {
-        setPrimarySelection('');
-        setSecondarySelection('全部');
-      }
-    }
-
-    // 使用短暂延迟确保状态更新完成后标记选择器准备好
-    const timer = setTimeout(() => {
-      setSelectorsReady(true);
-    }, 50);
-
-    return () => clearTimeout(timer);
-  }, [type, customCategories]);
-
-  // 生成骨架屏数据
-  const skeletonData = Array.from({ length: 25 }, (_, index) => index);
-
-  // 生成API请求参数的辅助函数
-  const getRequestParams = useCallback(
-    (pageStart: number) => {
-      // 当type为tv或show时，kind统一为'tv'，category使用type本身
-      if (type === 'tv' || type === 'show') {
-        return {
-          kind: 'tv' as const,
-          category: type,
-          type: secondarySelection,
-          pageLimit: 25,
-          pageStart,
-        };
-      }
-
-      // 电影类型保持原逻辑
-      return {
-        kind: type as 'tv' | 'movie',
-        category: primarySelection,
-        type: secondarySelection,
-        pageLimit: 25,
-        pageStart,
-      };
+  const controls = {
+    primarySelection: primary,
+    secondarySelection: secondary,
+    onPrimaryChange: (next: string) => {
+      setPrimary(next);
+      if (type === 'custom')
+        setSecondary(custom?.find((c) => c.type === next)?.query ?? '');
     },
-    [type, primarySelection, secondarySelection]
-  );
-
-  // 防抖的数据加载函数
-  const loadInitialData = useCallback(async () => {
-    const request = generation.current;
-    try {
-      setLoading(true);
-      let data: DoubanResult;
-
-      if (type === 'custom') {
-        // 自定义分类模式：根据选中的一级和二级选项获取对应的分类
-        const selectedCategory = customCategories.find(
-          (cat) =>
-            cat.type === primarySelection && cat.query === secondarySelection
-        );
-
-        if (selectedCategory) {
-          data = await getDoubanList({
-            tag: selectedCategory.query,
-            type: selectedCategory.type,
-            pageLimit: 25,
-            pageStart: 0,
-          });
-        } else {
-          throw new Error('没有找到对应的分类');
-        }
-      } else {
-        data = await getDoubanCategories(getRequestParams(0));
-      }
-
-      if (request !== generation.current) return;
-      if (data.code === 200) {
-        setDoubanData(data.list);
-        setHasMore(data.list.length === 25);
-      } else {
-        throw new Error(data.message || '获取数据失败');
-      }
-    } catch (err) {
-      console.error(err);
-      if (request === generation.current) setHasMore(false);
-    } finally {
-      if (request === generation.current) setLoading(false);
-    }
-  }, [
-    type,
-    primarySelection,
-    secondarySelection,
-    getRequestParams,
-    customCategories,
-  ]);
-
-  // 只在选择器准备好后才加载数据
-  useEffect(() => {
-    // 只有在选择器准备好时才开始加载
-    if (!selectorsReady) {
-      return;
-    }
-
-    // 切换代理或分类后，旧请求不应覆盖新片单。
-    generation.current++;
-    setLoading(true);
-    // 重置页面状态
-    setDoubanData([]);
-    setCurrentPage(0);
-    setHasMore(true);
-    setIsLoadingMore(false);
-
-    // 清除之前的防抖定时器
-    if (debounceTimeoutRef.current) {
-      clearTimeout(debounceTimeoutRef.current);
-    }
-
-    // 使用防抖机制加载数据，避免连续状态更新触发多次请求
-    debounceTimeoutRef.current = setTimeout(() => {
-      loadInitialData();
-    }, 100); // 100ms 防抖延迟
-
-    // 清理函数
-    return () => {
-      if (debounceTimeoutRef.current) {
-        clearTimeout(debounceTimeoutRef.current);
-      }
-    };
-  }, [
-    selectorsReady,
-    type,
-    primarySelection,
-    secondarySelection,
-    loadInitialData,
-    proxy,
-  ]);
-
-  // 单独处理 currentPage 变化（加载更多）
-  useEffect(() => {
-    if (currentPage > 0) {
-      const request = generation.current;
-      const fetchMoreData = async () => {
-        try {
-          setIsLoadingMore(true);
-
-          let data: DoubanResult;
-          if (type === 'custom') {
-            // 自定义分类模式：根据选中的一级和二级选项获取对应的分类
-            const selectedCategory = customCategories.find(
-              (cat) =>
-                cat.type === primarySelection &&
-                cat.query === secondarySelection
-            );
-
-            if (selectedCategory) {
-              data = await getDoubanList({
-                tag: selectedCategory.query,
-                type: selectedCategory.type,
-                pageLimit: 25,
-                pageStart: currentPage * 25,
-              });
-            } else {
-              throw new Error('没有找到对应的分类');
-            }
-          } else {
-            data = await getDoubanCategories(
-              getRequestParams(currentPage * 25)
-            );
-          }
-
-          if (request !== generation.current) return;
-          if (data.code === 200) {
-            setDoubanData((prev) => [...prev, ...data.list]);
-            setHasMore(data.list.length === 25);
-          } else {
-            throw new Error(data.message || '获取数据失败');
-          }
-        } catch (err) {
-          console.error(err);
-        } finally {
-          if (request === generation.current) setIsLoadingMore(false);
-        }
-      };
-
-      fetchMoreData();
-    }
-  }, [
-    currentPage,
-    type,
-    primarySelection,
-    secondarySelection,
-    customCategories,
-  ]);
-
-  // 设置滚动监听
-  useEffect(() => {
-    // 如果没有更多数据或正在加载，则不设置监听
-    if (!hasMore || isLoadingMore || loading) {
-      return;
-    }
-
-    // 确保 loadingRef 存在
-    if (!loadingRef.current) {
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && hasMore && !isLoadingMore) {
-          setCurrentPage((prev) => prev + 1);
-        }
-      },
-      { threshold: 0.1 }
-    );
-
-    observer.observe(loadingRef.current);
-    observerRef.current = observer;
-
-    return () => {
-      if (observerRef.current) {
-        observerRef.current.disconnect();
-      }
-    };
-  }, [hasMore, isLoadingMore, loading]);
-
-  // 处理选择器变化
-  const handlePrimaryChange = useCallback(
-    (value: string) => {
-      // 只有当值真正改变时才设置loading状态
-      if (value !== primarySelection) {
-        setLoading(true);
-
-        // 如果是自定义分类模式，同时更新一级和二级选择器
-        if (type === 'custom' && customCategories.length > 0) {
-          const firstCategory = customCategories.find(
-            (cat) => cat.type === value
-          );
-          if (firstCategory) {
-            // 批量更新状态，避免多次触发数据加载
-            setPrimarySelection(value);
-            setSecondarySelection(firstCategory.query);
-          } else {
-            setPrimarySelection(value);
-          }
-        } else {
-          setPrimarySelection(value);
-        }
-      }
-    },
-    [primarySelection, type, customCategories]
-  );
-
-  const handleSecondaryChange = useCallback(
-    (value: string) => {
-      // 只有当值真正改变时才设置loading状态
-      if (value !== secondarySelection) {
-        setLoading(true);
-        setSecondarySelection(value);
-      }
-    },
-    [secondarySelection]
-  );
-
-  const getPageTitle = () => {
-    // 根据 type 生成标题
-    return type === 'movie'
-      ? '电影'
-      : type === 'tv'
-      ? '电视剧'
-      : type === 'show'
-      ? '综艺'
-      : '自定义';
+    onSecondaryChange: setSecondary,
   };
-
-  const getActivePath = () => {
-    const params = new URLSearchParams();
-    if (type) params.set('type', type);
-
-    const queryString = params.toString();
-    const activePath = `/douban${queryString ? `?${queryString}` : ''}`;
-    return activePath;
-  };
-
   return (
-    <PageLayout activePath={getActivePath()}>
-      <div className='px-4 sm:px-10 py-4 sm:py-8 overflow-visible'>
-        {/* 页面标题和选择器 */}
-        <div className='mb-6 sm:mb-8 space-y-4 sm:space-y-6'>
-          {/* 页面标题 */}
-          <div>
-            <h1 className='text-2xl font-semibold tracking-tight mb-1 sm:mb-2'>
-              {getPageTitle()}
-            </h1>
-            <p className='text-sm sm:text-base text-gray-600 dark:text-gray-400'>
-              来自豆瓣的精选内容
-            </p>
-          </div>
-
-          {/* 选择器组件 */}
-          {type !== 'custom' ? (
-            <div className='glass-panel p-4 sm:p-6'>
-              <DoubanSelector
-                type={type as 'movie' | 'tv' | 'show'}
-                primarySelection={primarySelection}
-                secondarySelection={secondarySelection}
-                onPrimaryChange={handlePrimaryChange}
-                onSecondaryChange={handleSecondaryChange}
-              />
+    <PageLayout activePath={'/douban?type=' + type}>
+      <div className='wrap browse-page'>
+        <div className='page-heading'>
+          <h1>{type === 'custom' ? '自定义片单' : categories[type].label}</h1>
+        </div>
+        <div className='catalog-filters'>
+          {type === 'custom' ? (
+            <DoubanCustomSelector
+              customCategories={custom ?? []}
+              {...controls}
+            />
+          ) : (
+            <DoubanSelector type={type} {...controls} />
+          )}
+        </div>
+        {type === 'custom' && !secondary ? (
+          custom ? (
+            <div className='empty-state'>
+              <Film size={36} />
+              还没有配置自定义片单
             </div>
           ) : (
-            <div className='glass-panel p-4 sm:p-6'>
-              <DoubanCustomSelector
-                customCategories={customCategories}
-                primarySelection={primarySelection}
-                secondarySelection={secondarySelection}
-                onPrimaryChange={handlePrimaryChange}
-                onSecondaryChange={handleSecondaryChange}
-              />
-            </div>
-          )}
-        </div>
-
-        {/* 内容展示区域 */}
-        <div className='max-w-[95%] mx-auto mt-8 overflow-visible'>
-          {/* 内容网格 */}
-          <div className='justify-start grid grid-cols-3 gap-x-2 gap-y-12 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] sm:gap-x-8 sm:gap-y-20'>
-            {loading || !selectorsReady
-              ? // 显示骨架屏
-                skeletonData.map((index) => <DoubanCardSkeleton key={index} />)
-              : // 显示实际数据
-                doubanData.map((item, index) => (
-                  <div key={`${item.title}-${index}`} className='w-full'>
-                    <VideoCard
-                      from='douban'
-                      title={item.title}
-                      poster={item.poster}
-                      douban_id={item.id}
-                      rate={item.rate}
-                      year={item.year}
-                      type={type === 'movie' ? 'movie' : ''} // 电影类型严格控制，tv 不控
-                    />
-                  </div>
-                ))}
-          </div>
-
-          {/* 加载更多指示器 */}
-          {hasMore && !loading && (
-            <div
-              ref={(el) => {
-                if (el && el.offsetParent !== null) {
-                  (
-                    loadingRef as React.MutableRefObject<HTMLDivElement | null>
-                  ).current = el;
-                }
-              }}
-              className='flex justify-center mt-12 py-8'
-            >
-              {isLoadingMore && (
-                <div className='flex items-center gap-2'>
-                  <div className='animate-spin rounded-full h-6 w-6 border-b-2 border-green-500'></div>
-                  <span className='text-gray-600'>加载中...</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* 没有更多数据提示 */}
-          {!hasMore && doubanData.length > 0 && (
-            <div className='text-center text-gray-500 py-8'>已加载全部内容</div>
-          )}
-
-          {/* 空状态 */}
-          {!loading && doubanData.length === 0 && (
-            <div className='text-center text-gray-500 py-8'>暂无相关内容</div>
-          )}
-        </div>
+            <ParticleLoader label='正在读取片单' compact />
+          )
+        ) : (
+          <Results
+            key={JSON.stringify([type, primary, secondary, proxy])}
+            type={type}
+            primary={primary}
+            secondary={secondary}
+          />
+        )}
       </div>
     </PageLayout>
   );
 }
 
+function DoubanPageClient() {
+  const param = useSearchParams().get('type');
+  const type =
+    param === 'show' || param === 'tv' || param === 'custom' ? param : 'movie';
+  return <Catalog key={type} type={type} />;
+}
+
 export default function DoubanPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<ParticleLoader label='正在读取片单' />}>
       <DoubanPageClient />
     </Suspense>
   );

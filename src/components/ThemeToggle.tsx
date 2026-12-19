@@ -15,10 +15,10 @@ export function ThemeToggle() {
     if (!meta) {
       const meta = document.createElement('meta');
       meta.name = 'theme-color';
-      meta.content = theme === 'dark' ? '#20292f' : '#e5e9e9';
+      meta.content = theme === 'dark' ? '#0c0d13' : '#f5f5fa';
       document.head.appendChild(meta);
     } else {
-      meta.setAttribute('content', theme === 'dark' ? '#20292f' : '#e5e9e9');
+      meta.setAttribute('content', theme === 'dark' ? '#0c0d13' : '#f5f5fa');
     }
   };
 
@@ -36,7 +36,10 @@ export function ThemeToggle() {
     // 检查浏览器是否支持 View Transitions API
     const targetTheme = resolvedTheme === 'dark' ? 'light' : 'dark';
     setThemeColor(targetTheme);
-    if (!(document as any).startViewTransition) {
+    if (
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      !(document as any).startViewTransition
+    ) {
       setTheme(targetTheme);
       return;
     }

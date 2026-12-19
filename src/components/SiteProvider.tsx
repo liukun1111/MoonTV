@@ -4,10 +4,13 @@ import {
   createContext,
   ReactNode,
   useContext,
+  useEffect,
   useSyncExternalStore,
 } from 'react';
 
 import { getProxyUrl, ProxyKind } from '@/lib/proxy';
+
+import { WatchlistProvider } from './Watchlist';
 
 const ProxyContext = createContext<Record<ProxyKind, string | null>>({
   image: null,
@@ -52,6 +55,16 @@ export function SiteProvider({
   announcement?: string;
   adultEnabled?: boolean;
 }) {
+  useEffect(() => {
+    if (
+      process.env.NODE_ENV !== 'production' ||
+      !('serviceWorker' in navigator)
+    )
+      return;
+    // 禁用本地缓存或不支持离线访问时，正常使用网站。
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  }, []);
+
   // 整页共享订阅，避免为每张海报重复读取本地设置。
   const image = useSyncExternalStore(subscribe, getImage, () => null);
   // 片单只在客户端请求。首次挂载即使用本地线路，避免多请求一轮。
@@ -59,7 +72,7 @@ export function SiteProvider({
   return (
     <SiteContext.Provider value={{ siteName, announcement, adultEnabled }}>
       <ProxyContext.Provider value={{ image, douban }}>
-        {children}
+        <WatchlistProvider>{children}</WatchlistProvider>
       </ProxyContext.Provider>
     </SiteContext.Provider>
   );

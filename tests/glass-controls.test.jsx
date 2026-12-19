@@ -4,9 +4,8 @@ import { createRef, useState } from 'react';
 
 import DoubanCustomSelector from '@/components/DoubanCustomSelector';
 import DoubanSelector from '@/components/DoubanSelector';
-import MobileBottomNav from '@/components/MobileBottomNav';
+import Navigation from '@/components/Navigation';
 import { SearchField } from '@/components/SearchField';
-import Sidebar from '@/components/Sidebar';
 
 jest.mock('next/navigation', () => ({ usePathname: () => '/' }));
 
@@ -86,17 +85,16 @@ test('自定义片单显示名称，选中后使用原查询词', () => {
   expect(onSecondaryChange).toHaveBeenCalledWith('tv_custom');
 });
 
-test('桌面和移动端保持相同的导航及选中项，收起侧栏后仍可访问', () => {
+test('桌面和移动端保持相同的导航及选中项，都能进入个人片单', () => {
   window.RUNTIME_CONFIG = { CUSTOM_CATEGORIES: [{}] };
   try {
     render(
       <>
-        <Sidebar activePath='/douban?type=show' />
-        <MobileBottomNav activePath='/douban?type=show' />
+        <Navigation activePath='/douban?type=show' />
+        <Navigation mobile activePath='/douban?type=show' />
       </>
     );
-    fireEvent.click(screen.getByLabelText('收起侧边栏'));
-    expect(localStorage.getItem('sidebarCollapsed')).toBe('true');
+    expect(screen.getAllByRole('link', { name: '我的片单' })).toHaveLength(2);
     expect(
       screen.getAllByRole('link', { name: '综艺', current: 'page' })
     ).toHaveLength(2);
@@ -106,8 +104,5 @@ test('桌面和移动端保持相同的导航及选中项，收起侧栏后仍�
       expect(link).toHaveAttribute('href', '/douban?type=custom');
   } finally {
     delete window.RUNTIME_CONFIG;
-    localStorage.removeItem('sidebarCollapsed');
-    delete window.__sidebarCollapsed;
-    delete document.documentElement.dataset.sidebarCollapsed;
   }
 });

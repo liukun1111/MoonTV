@@ -11,7 +11,7 @@ import { useSection } from '@/components/SectionContext';
 import VideoCard from './VideoCard';
 
 function watchState(record?: PlayRecord) {
-  if (!record) return '想看';
+  if (!record) return '未看';
   return record.total_time > 0 &&
     record.index >= record.total_episodes &&
     record.play_time / record.total_time >= 0.95
@@ -62,7 +62,7 @@ export default function FavoriteLibrary({
   return (
     <section>
       <div className='glass-track mb-4 max-w-full flex-wrap'>
-        {['全部', '想看', '在看', '已看完'].map((tab) => (
+        {['全部', '未看', '在看', '已看完'].map((tab) => (
           <button
             key={tab}
             onClick={() => setStatus(tab)}
@@ -117,7 +117,7 @@ export default function FavoriteLibrary({
         </button>
       </div>
       {!list.length && <p className='text-center'>没有匹配的收藏</p>}
-      <div className='grid grid-cols-3 gap-x-3 gap-y-8 sm:grid-cols-[repeat(auto-fill,_minmax(10rem,_1fr))] sm:gap-x-6'>
+      <div className='media-grid'>
         {list.map(([key, f]) => {
           const split = key.indexOf('+');
           const record = records[key];

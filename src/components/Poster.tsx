@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import { useId, useState } from 'react';
 
+import { localPoster } from '@/lib/features';
 import { processImageUrl } from '@/lib/proxy';
 import { curated } from '@/lib/screening';
 
@@ -237,21 +238,36 @@ export default function Poster({
   title,
   year,
   showTitle,
+  priority = false,
 }: {
   src?: string;
   title: string;
   year?: string;
   showTitle?: boolean;
+  priority?: boolean;
 }) {
   const [failed, setFailed] = useState('');
   const prefix = useProxyUrl('image');
   const url = src && processImageUrl(src, prefix);
-  if (!url || failed === url)
+  if (!url || failed === url) {
+    const local = localPoster(title);
+    if (local)
+      return (
+        <Image
+          priority={priority}
+          src={local}
+          alt={title}
+          fill
+          className='object-cover'
+        />
+      );
     return (
       <IllustratedPoster title={title} year={year} showTitle={showTitle} />
     );
+  }
   return (
     <Image
+      priority={priority}
       key={url}
       src={url}
       alt={title}

@@ -1,7 +1,14 @@
-/* eslint-disable react-hooks/exhaustive-deps, @typescript-eslint/no-explicit-any */
 'use client';
 
-import { ArrowLeft, Bookmark, ChevronUp, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bookmark,
+  ChevronUp,
+  History,
+  RotateCw,
+  SearchX,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
@@ -13,11 +20,14 @@ import {
   getSearchHistory,
   subscribeToDataUpdates,
 } from '@/lib/db.client';
+import { curated } from '@/lib/screening';
 import { SearchResult } from '@/lib/types';
 import { isAdult, scopeParam } from '@/lib/yellow';
 
 import AdultShelf from '@/components/AdultShelf';
 import PageLayout from '@/components/PageLayout';
+import ParticleLoader from '@/components/ParticleLoader';
+import ScrollableRow from '@/components/ScrollableRow';
 import { SearchField } from '@/components/SearchField';
 import { useSection } from '@/components/SectionContext';
 import VideoCard from '@/components/VideoCard';
@@ -34,9 +44,9 @@ function SearchPageClient() {
   const query = searchParams.get('q')?.trim() || '';
   const [retry, setRetry] = useState(0);
   const [failed, setFailed] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [showResults, setShowResults] = useState(false);
+  const [searchQuery, setSearchQuery] = useState(query);
+  const [isLoading, setIsLoading] = useState(Boolean(query));
+  const [showResults, setShowResults] = useState(Boolean(query));
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
 
   // 获取默认聚合设置：只读取用户本地设置，默认为 true
@@ -44,7 +54,7 @@ function SearchPageClient() {
     if (typeof window !== 'undefined') {
       const userSetting = localStorage.getItem('defaultAggregateSearch');
       if (userSetting !== null) {
-        return JSON.parse(userSetting);
+        return userSetting !== 'false';
       }
     }
     return true; // 默认启用聚合
@@ -107,7 +117,10 @@ function SearchPageClient() {
       document.getElementById('searchInput')?.focus();
 
     // 初始加载搜索历史
-    if (!adult) getSearchHistory().then(setSearchHistory);
+    if (!adult)
+      getSearchHistory()
+        .then(setSearchHistory)
+        .catch(() => undefined);
 
     // 监听搜索历史更新事件
     const unsubscribe = adult
@@ -119,27 +132,14 @@ function SearchPageClient() {
           }
         );
 
-    // 获取滚动位置的函数 - 专门针对 body 滚动
-    const getScrollTop = () => {
-      return document.body.scrollTop || 0;
-    };
-
-    // 监听 body 元素的滚动事件
-    const handleScroll = () => {
-      const scrollTop = getScrollTop();
-      setShowBackToTop(scrollTop > 300);
-    };
-
+    const handleScroll = () => setShowBackToTop(window.scrollY > 300);
     handleScroll();
-    document.body.addEventListener('scroll', handleScroll, { passive: true });
-
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
       unsubscribe?.();
-
-      // 移除 body 滚动事件监听器
-      document.body.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('scroll', handleScroll);
     };
-  }, []);
+  }, [adult, searchParams]);
 
   useEffect(() => {
     setSearchQuery(query);
@@ -149,66 +149,67 @@ function SearchPageClient() {
       return;
     }
     const controller = new AbortController();
-    fetchSearchResults(query, controller.signal);
+    const signal = controller.signal;
+    const fetchSearchResults = async () => {
+      setFailed(false);
+      setShowResults(true);
+      try {
+        setIsLoading(true);
+        const response = await fetch(
+          `/api/search?q=${encodeURIComponent(query.trim())}&${scopeParam(
+            adult
+          )}`,
+          { signal, cache: adult ? 'no-store' : 'default' }
+        );
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (signal.aborted) return;
+        const results = data.results.filter(
+          (item: SearchResult) => isAdult(item) === adult
+        );
+        setSearchResults(
+          results.sort((a: SearchResult, b: SearchResult) => {
+            // 优先排序：标题与搜索词完全一致的排在前面
+            const aExactMatch = a.title === query.trim();
+            const bExactMatch = b.title === query.trim();
+
+            if (aExactMatch && !bExactMatch) return -1;
+            if (!aExactMatch && bExactMatch) return 1;
+
+            // 如果都匹配或都不匹配，则按原来的逻辑排序
+            if (a.year === b.year) {
+              return a.title.localeCompare(b.title);
+            } else {
+              // 处理 unknown 的情况
+              if (a.year === 'unknown' && b.year === 'unknown') {
+                return 0;
+              } else if (a.year === 'unknown') {
+                return 1; // a 排在后面
+              } else if (b.year === 'unknown') {
+                return -1; // b 排在后面
+              } else {
+                // 都是数字年份，按数字大小排序（大的在前面）
+                return parseInt(a.year) > parseInt(b.year) ? -1 : 1;
+              }
+            }
+          })
+        );
+      } catch {
+        if (signal.aborted) return;
+        setFailed(true);
+        setSearchResults([]);
+      } finally {
+        if (!signal.aborted) setIsLoading(false);
+      }
+    };
+
+    fetchSearchResults();
     return () => controller.abort();
-  }, [query, retry]);
+  }, [query, retry, adult]);
 
   useEffect(() => {
     if (!adult && query) addSearchHistory(query).catch(() => undefined);
-  }, [query]);
-
-  const fetchSearchResults = async (query: string, signal: AbortSignal) => {
-    setFailed(false);
-    setShowResults(true);
-    try {
-      setIsLoading(true);
-      const response = await fetch(
-        `/api/search?q=${encodeURIComponent(query.trim())}&${scopeParam(
-          adult
-        )}`,
-        { signal, cache: adult ? 'no-store' : 'default' }
-      );
-      if (!response.ok) throw new Error();
-      const data = await response.json();
-      if (signal.aborted) return;
-      const results = data.results.filter(
-        (item: SearchResult) => isAdult(item) === adult
-      );
-      setSearchResults(
-        results.sort((a: SearchResult, b: SearchResult) => {
-          // 优先排序：标题与搜索词完全一致的排在前面
-          const aExactMatch = a.title === query.trim();
-          const bExactMatch = b.title === query.trim();
-
-          if (aExactMatch && !bExactMatch) return -1;
-          if (!aExactMatch && bExactMatch) return 1;
-
-          // 如果都匹配或都不匹配，则按原来的逻辑排序
-          if (a.year === b.year) {
-            return a.title.localeCompare(b.title);
-          } else {
-            // 处理 unknown 的情况
-            if (a.year === 'unknown' && b.year === 'unknown') {
-              return 0;
-            } else if (a.year === 'unknown') {
-              return 1; // a 排在后面
-            } else if (b.year === 'unknown') {
-              return -1; // b 排在后面
-            } else {
-              // 都是数字年份，按数字大小排序（大的在前面）
-              return parseInt(a.year) > parseInt(b.year) ? -1 : 1;
-            }
-          }
-        })
-      );
-    } catch {
-      if (signal.aborted) return;
-      setFailed(true);
-      setSearchResults([]);
-    } finally {
-      if (!signal.aborted) setIsLoading(false);
-    }
-  };
+  }, [query, adult]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -220,25 +221,15 @@ function SearchPageClient() {
     else router.push(`/search?q=${encodeURIComponent(trimmed)}`);
   };
 
-  // 返回顶部功能
-  const scrollToTop = () => {
-    try {
-      // 根据调试结果，真正的滚动容器是 document.body
-      document.body.scrollTo({
-        top: 0,
-        behavior: 'smooth',
-      });
-    } catch (error) {
-      // 如果平滑滚动完全失败，使用立即滚动
-      document.body.scrollTop = 0;
-    }
-  };
+  const count =
+    viewMode === 'agg' ? aggregatedResults.length : searchResults.length;
+  const [suggestions, setSuggestions] = useState(0);
+  const sample = curated.slice(suggestions * 6, suggestions * 6 + 6);
 
   return (
     <PageLayout activePath={adult ? '/adult' : '/search'}>
-      <div className='px-4 sm:px-10 py-4 sm:py-8 overflow-visible mb-10'>
-        {/* 搜索框 */}
-        <div className={adult ? 'mb-6 md:pt-12' : 'mb-8 md:pt-12'}>
+      <div className='wrap browse-page'>
+        <div className='search-heading'>
           {adult && (
             <div className='mx-auto mb-5 max-w-2xl'>
               <div className='mb-5 flex items-center justify-between text-sm font-medium'>
@@ -272,177 +263,198 @@ function SearchPageClient() {
               </p>
             </div>
           )}
-          <form onSubmit={handleSearch} className='max-w-2xl mx-auto'>
+
+          {!adult && <h1 className={query ? 'sr-only' : ''}>搜索影片</h1>}
+          <form
+            onSubmit={handleSearch}
+            role='search'
+            className='max-w-2xl mx-auto'
+          >
             <SearchField
               id='searchInput'
               aria-label={adult ? '搜索专区影片' : '搜索影片'}
-              autoComplete={adult ? 'off' : undefined}
+              autoComplete='off'
               disableEmpty
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={adult ? '输入专区影片名称' : '搜索电影、电视剧...'}
+              placeholder={adult ? '输入专区影片名称' : '搜索电影、剧集或综艺'}
             />
           </form>
         </div>
-
-        {/* 搜索结果或搜索历史 */}
-        <div className='max-w-[95%] mx-auto mt-12 overflow-visible'>
-          {isLoading ? (
-            <div className='flex justify-center items-center h-40'>
-              <div className='animate-spin rounded-full h-8 w-8 border-b-2 border-green-500'></div>
-            </div>
-          ) : failed && showResults ? (
-            <div role='alert' className='text-center text-sm'>
-              搜索暂时不可用{' '}
-              <button
-                onClick={() => setRetry((n) => n + 1)}
-                className='p-2 text-slate-700 dark:text-slate-300'
-              >
-                重试
-              </button>
-            </div>
-          ) : showResults ? (
-            <section className='mb-12'>
-              {/* 标题 + 聚合开关 */}
-              <div className='mb-8 flex items-center justify-between'>
-                <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
-                  搜索结果
-                </h2>
-                {/* 聚合开关 */}
-                <label className='flex items-center gap-2 cursor-pointer select-none'>
-                  <span className='text-sm text-gray-700 dark:text-gray-300'>
-                    聚合
-                  </span>
-                  <div className='relative'>
-                    <input
-                      type='checkbox'
-                      className='sr-only peer'
-                      checked={viewMode === 'agg'}
-                      onChange={() =>
-                        setViewMode(viewMode === 'agg' ? 'all' : 'agg')
-                      }
-                    />
-                    <div className='w-9 h-5 bg-gray-300 rounded-full peer-checked:bg-[var(--slate)] dark:peer-checked:bg-slate-400 transition-colors dark:bg-gray-600'></div>
-                    <div className='absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-4'></div>
-                  </div>
-                </label>
-              </div>
-              <div
-                key={`search-results-${viewMode}`}
-                className='justify-start grid grid-cols-3 gap-x-2 gap-y-8 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'
-              >
-                {viewMode === 'agg'
-                  ? aggregatedResults.map(([mapKey, group]) => {
-                      return (
-                        <div key={`agg-${mapKey}`} className='w-full'>
-                          <VideoCard
-                            from='search'
-                            items={group}
-                            query={query !== group[0].title ? query : ''}
-                          />
-                        </div>
-                      );
-                    })
-                  : searchResults.map((item) => (
-                      <div
-                        key={`all-${item.source}-${item.id}`}
-                        className='w-full'
-                      >
-                        <VideoCard
-                          id={item.id}
-                          title={item.title}
-                          poster={item.poster}
-                          episodes={item.episodes.length}
-                          source={item.source}
-                          source_name={item.source_name}
-                          douban_id={item.douban_id?.toString()}
-                          query={query !== item.title ? query : ''}
-                          year={item.year}
-                          from='search'
-                          type={item.episodes.length > 1 ? 'tv' : 'movie'}
-                        />
-                      </div>
-                    ))}
-                {searchResults.length === 0 && (
-                  <div className='col-span-full text-center text-gray-500 py-8 dark:text-gray-400'>
-                    {adult
-                      ? '未找到符合专区分类的结果，可换个片名试试。'
-                      : '未找到相关结果'}
-                  </div>
-                )}
-              </div>
-            </section>
-          ) : adult ? (
-            <AdultShelf />
-          ) : searchHistory.length > 0 ? (
-            // 搜索历史
-            <section className='mb-12'>
-              <h2 className='mb-4 text-xl font-bold text-gray-800 text-left dark:text-gray-200'>
-                搜索历史
-                {searchHistory.length > 0 && (
-                  <button
-                    onClick={() => {
-                      clearSearchHistory(); // 事件监听会自动更新界面
-                    }}
-                    className='ml-3 text-sm text-gray-500 hover:text-red-500 transition-colors dark:text-gray-400 dark:hover:text-red-500'
-                  >
-                    清空
-                  </button>
-                )}
+        {isLoading ? (
+          <div className='search-loading'>
+            <ParticleLoader label='正在搜索片源' />
+          </div>
+        ) : failed && showResults ? (
+          <div role='alert' className='empty-state'>
+            <SearchX size={36} />
+            <h2>暂时无法搜索</h2>
+            <button
+              onClick={() => setRetry((n) => n + 1)}
+              className='glass-button'
+            >
+              <RotateCw size={16} />
+              重新搜索
+            </button>
+          </div>
+        ) : showResults ? (
+          <section>
+            <div className='shelf-header'>
+              <h2>
+                搜索结果 <small>{count}</small>
               </h2>
-              <div className='flex flex-wrap gap-2'>
-                {searchHistory.map((item) => (
-                  <div key={item} className='relative group'>
-                    <button
-                      onClick={() => {
-                        setSearchQuery(item);
-                        router.push(
-                          `/search?q=${encodeURIComponent(item.trim())}`
-                        );
-                      }}
-                      className='glass-button'
-                    >
-                      {item}
-                    </button>
-                    {/* 删除按钮 */}
-                    <button
-                      aria-label='删除搜索历史'
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        deleteSearchHistory(item); // 事件监听会自动更新界面
-                      }}
-                      className='absolute -top-1 -right-1 w-4 h-4 opacity-0 group-hover:opacity-100 focus:opacity-100 bg-gray-500 hover:bg-red-500 text-white rounded-full flex items-center justify-center text-[10px] transition-colors'
-                    >
-                      <X className='w-3 h-3' />
-                    </button>
-                  </div>
-                ))}
+              <div
+                role='group'
+                aria-label='显示方式'
+                className='glass-track result-modes'
+              >
+                <button
+                  className='glass-item'
+                  aria-pressed={viewMode === 'agg'}
+                  onClick={() => setViewMode('agg')}
+                >
+                  按影片
+                </button>
+                <button
+                  className='glass-item'
+                  aria-pressed={viewMode === 'all'}
+                  onClick={() => setViewMode('all')}
+                >
+                  按片源
+                </button>
               </div>
-            </section>
-          ) : null}
-        </div>
+            </div>
+            <div key={viewMode} className='media-grid'>
+              {viewMode === 'agg'
+                ? aggregatedResults.map(([key, group], index) => (
+                    <VideoCard
+                      priority={index < 2}
+                      key={key}
+                      from='search'
+                      items={group}
+                      query={query !== group[0].title ? query : ''}
+                    />
+                  ))
+                : searchResults.map((item, index) => (
+                    <VideoCard
+                      priority={index < 2}
+                      key={item.source + '+' + item.id}
+                      id={item.id}
+                      title={item.title}
+                      poster={item.poster}
+                      episodes={item.episodes.length}
+                      source={item.source}
+                      source_name={item.source_name}
+                      douban_id={item.douban_id?.toString()}
+                      query={query !== item.title ? query : ''}
+                      year={item.year}
+                      from='search'
+                      type={item.episodes.length > 1 ? 'tv' : 'movie'}
+                    />
+                  ))}
+            </div>
+            {!searchResults.length && (
+              <div className='empty-state'>
+                <SearchX size={36} />
+                <h2>
+                  {adult ? '未找到符合专区分类的结果' : '没有找到相关影片'}
+                </h2>
+                <p>试试缩短片名，或换一个关键词。</p>
+                <button
+                  className='glass-button'
+                  onClick={() =>
+                    document
+                      .querySelector<HTMLInputElement>('#searchInput')
+                      ?.select()
+                  }
+                >
+                  修改关键词
+                </button>
+              </div>
+            )}
+          </section>
+        ) : adult ? (
+          <AdultShelf />
+        ) : (
+          <>
+            {!!searchHistory.length && (
+              <section className='recent-search'>
+                <div className='shelf-header'>
+                  <h2>最近搜索</h2>
+                  <button
+                    className='more-link'
+                    onClick={() => clearSearchHistory()}
+                  >
+                    清空记录
+                  </button>
+                </div>
+                <div className='recent-terms'>
+                  {searchHistory.map((term) => (
+                    <span key={term} className='glass-button'>
+                      <Link href={'/search?q=' + encodeURIComponent(term)}>
+                        <History size={15} />
+                        <span>{term}</span>
+                      </Link>
+                      <button
+                        aria-label={'删除搜索历史 ' + term}
+                        onClick={() => deleteSearchHistory(term)}
+                      >
+                        <X size={15} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </section>
+            )}
+            <ScrollableRow
+              title='不妨看看'
+              actions={
+                <button
+                  className='more-link'
+                  onClick={() => setSuggestions((i) => (i + 1) % 3)}
+                >
+                  <RotateCw size={15} />
+                  换一批
+                </button>
+              }
+            >
+              {sample.map((item, index) => (
+                <VideoCard
+                  priority={index < 2}
+                  key={item.title}
+                  {...item}
+                  type={item.category}
+                  from='douban'
+                />
+              ))}
+            </ScrollableRow>
+          </>
+        )}
       </div>
-
-      {/* 返回顶部悬浮按钮 */}
-      <button
-        onClick={scrollToTop}
-        className={`fixed bottom-20 md:bottom-6 right-6 z-[500] w-12 h-12 glass-icon transition-all duration-300 ease-in-out flex items-center justify-center group ${
-          showBackToTop
-            ? 'opacity-100 translate-y-0 pointer-events-auto'
-            : 'opacity-0 translate-y-4 pointer-events-none'
-        }`}
-        aria-label='返回顶部'
-      >
-        <ChevronUp className='w-6 h-6 transition-transform group-hover:scale-110' />
-      </button>
+      {showBackToTop && (
+        <button
+          onClick={() =>
+            window.scrollTo({
+              top: 0,
+              behavior: window.matchMedia('(prefers-reduced-motion: reduce)')
+                .matches
+                ? 'auto'
+                : 'smooth',
+            })
+          }
+          className='glass-icon to-top'
+          aria-label='返回顶部'
+        >
+          <ChevronUp />
+        </button>
+      )}
     </PageLayout>
   );
 }
 
 export default function SearchPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<ParticleLoader label='正在加载搜索' />}>
       <SearchPageClient />
     </Suspense>
   );

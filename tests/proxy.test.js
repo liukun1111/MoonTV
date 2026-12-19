@@ -113,3 +113,34 @@ test('选择内置立即生效，只有确认的自定义地址才参与请求',
   expect(controls.getByRole('textbox')).toHaveValue(custom);
   expect(preview).toHaveTextContent(custom);
 });
+
+test('自定义线路读取片单的 subjects 格式，带特殊字符的分类词保持完整', async () => {
+  setProxy('douban', 'custom', custom);
+  global.fetch = jest.fn(async () => ({
+    ok: true,
+    json: async () => ({
+      subjects: [
+        {
+          id: '1',
+          title: '测试',
+          rate: '8.2',
+          cover: 'https://example.org/1.jpg',
+        },
+      ],
+    }),
+  }));
+  const data = await getDoubanList({ tag: '电影 & 剧集', type: 'movie' });
+  const target = new URL(
+    decodeURIComponent(global.fetch.mock.calls[0][0].slice(custom.length))
+  );
+  expect(target.searchParams.get('tag')).toBe('电影 & 剧集');
+  expect(data.list).toEqual([
+    {
+      title: '测试',
+      year: '',
+      id: '1',
+      poster: 'https://example.org/1.jpg',
+      rate: '8.2',
+    },
+  ]);
+});

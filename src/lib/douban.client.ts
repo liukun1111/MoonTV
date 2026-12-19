@@ -165,6 +165,7 @@ export async function getDoubanCategories(
 }
 
 interface DoubanListParams {
+  quiet?: boolean;
   tag: string;
   type: string;
   pageLimit?: number;
@@ -180,12 +181,14 @@ export async function getDoubanList(
     return fetchDoubanList(params);
   } else {
     const response = await fetch(
-      `/api/douban?tag=${tag}&type=${type}&pageSize=${pageLimit}&pageStart=${pageStart}`
+      `/api/douban?tag=${encodeURIComponent(
+        tag
+      )}&type=${type}&pageSize=${pageLimit}&pageStart=${pageStart}`
     );
 
     if (!response.ok) {
       // 触发全局错误提示
-      if (typeof window !== 'undefined') {
+      if (!params.quiet && typeof window !== 'undefined') {
         window.dispatchEvent(
           new CustomEvent('globalError', {
             detail: { message: '获取豆瓣列表数据失败' },
@@ -221,7 +224,9 @@ export async function fetchDoubanList(
     throw new Error('pageStart 不能小于 0');
   }
 
-  const target = `https://movie.douban.com/j/search_subjects?type=${type}&tag=${tag}&sort=recommend&page_limit=${pageLimit}&page_start=${pageStart}`;
+  const target = `https://movie.douban.com/j/search_subjects?type=${type}&tag=${encodeURIComponent(
+    tag
+  )}&sort=recommend&page_limit=${pageLimit}&page_start=${pageStart}`;
 
   try {
     const response = await fetchWithTimeout(target);
@@ -230,15 +235,21 @@ export async function fetchDoubanList(
       throw new Error(`HTTP error! Status: ${response.status}`);
     }
 
-    const doubanData: DoubanCategoryApiResponse = await response.json();
-
-    // 转换数据格式
-    const list: DoubanItem[] = doubanData.items.map((item) => ({
+    const data: {
+      subjects: Array<{
+        id: string;
+        title: string;
+        cover: string;
+        rate: string;
+      }>;
+    } = await response.json();
+    // 自定义片单使用 search_subjects，与 recent_hot 的 items 格式不同。
+    const list: DoubanItem[] = data.subjects.map((item) => ({
       id: item.id,
       title: item.title,
-      poster: item.pic?.normal || item.pic?.large || '',
-      rate: item.rating?.value ? item.rating.value.toFixed(1) : '',
-      year: item.card_subtitle?.match(/(\d{4})/)?.[1] || '',
+      poster: item.cover || '',
+      rate: item.rate || '',
+      year: '',
     }));
 
     return {
@@ -248,7 +259,7 @@ export async function fetchDoubanList(
     };
   } catch (error) {
     // 触发全局错误提示
-    if (typeof window !== 'undefined') {
+    if (!params.quiet && typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('globalError', {
           detail: { message: '获取豆瓣列表数据失败' },

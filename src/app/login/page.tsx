@@ -2,70 +2,16 @@
 
 'use client';
 
-import { AlertCircle, CheckCircle, Eye, EyeOff, MoonStar } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 
-import { checkForUpdates, CURRENT_VERSION, UpdateStatus } from '@/lib/version';
+import { CURRENT_VERSION, PROJECT_URL } from '@/lib/version';
 
+import Brand from '@/components/Brand';
+import ParticleLoader from '@/components/ParticleLoader';
 import { useSite } from '@/components/SiteProvider';
 import { ThemeToggle } from '@/components/ThemeToggle';
-
-// 版本显示组件
-function VersionDisplay() {
-  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
-  const [isChecking, setIsChecking] = useState(true);
-
-  useEffect(() => {
-    const checkUpdate = async () => {
-      try {
-        const status = await checkForUpdates();
-        setUpdateStatus(status);
-      } catch (_) {
-        // do nothing
-      } finally {
-        setIsChecking(false);
-      }
-    };
-
-    checkUpdate();
-  }, []);
-
-  return (
-    <button
-      onClick={() =>
-        window.open('https://github.com/senshinya/MoonTV', '_blank')
-      }
-      className='absolute bottom-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 transition-colors cursor-pointer'
-    >
-      <span className='font-mono'>v{CURRENT_VERSION}</span>
-      {!isChecking && updateStatus !== UpdateStatus.FETCH_FAILED && (
-        <div
-          className={`flex items-center gap-1.5 ${
-            updateStatus === UpdateStatus.HAS_UPDATE
-              ? 'text-yellow-600 dark:text-yellow-400'
-              : updateStatus === UpdateStatus.NO_UPDATE
-              ? 'text-green-600 dark:text-green-400'
-              : ''
-          }`}
-        >
-          {updateStatus === UpdateStatus.HAS_UPDATE && (
-            <>
-              <AlertCircle className='w-3.5 h-3.5' />
-              <span className='font-semibold text-xs'>有新版本</span>
-            </>
-          )}
-          {updateStatus === UpdateStatus.NO_UPDATE && (
-            <>
-              <CheckCircle className='w-3.5 h-3.5' />
-              <span className='font-semibold text-xs'>已是最新</span>
-            </>
-          )}
-        </div>
-      )}
-    </button>
-  );
-}
 
 type Settings = {
   StorageType: string;
@@ -188,28 +134,13 @@ function LoginPageClient() {
     }
   }
   return (
-    <main className='relative flex min-h-screen items-center justify-center px-4 py-16'>
-      <div className='absolute top-3 right-4'>
+    <main className='access-page'>
+      <header className='wrap access-header'>
+        <Brand name={siteName} />
         <ThemeToggle />
-      </div>
-      <div className='glass-panel grid w-full max-w-[940px] overflow-hidden p-2 md:grid-cols-2'>
-        <div className='login-art relative isolate flex min-h-[155px] flex-col justify-between overflow-hidden rounded-2xl p-7 text-white md:min-h-[530px] md:p-10'>
-          <div className='flex items-center gap-2 text-xl font-semibold tracking-tight'>
-            <MoonStar aria-hidden />
-            {siteName}
-          </div>
-          <div className='hidden md:block'>
-            <p className='mb-3 text-3xl font-semibold tracking-tight'>
-              {cloud ? '换个屏幕，接着看。' : '今晚，看点什么？'}
-            </p>
-            <p className='text-sm text-white/90'>
-              {cloud
-                ? '收藏和观看进度，随账号同步到每台设备。'
-                : '收藏和观看记录保存在当前浏览器。'}
-            </p>
-          </div>
-        </div>
-        <div className='flex flex-col justify-center px-5 py-8 sm:p-12'>
+      </header>
+      <div className='wrap access-content'>
+        <div className='glass-float access-panel'>
           <h1 className='text-3xl font-semibold tracking-tight'>
             {register ? '创建账号' : '欢迎回来'}
           </h1>
@@ -341,9 +272,10 @@ function LoginPageClient() {
             )}
             <button
               disabled={busy || sending || !settings}
-              className='glass-button min-h-[48px] w-full'
+              className='primary-action w-full'
             >
               {busy ? '请稍候…' : register ? '注册并登录' : '登录'}
+              {!busy && <ArrowRight size={17} />}
             </button>
           </form>
           {cloud && settings?.AllowRegister && (
@@ -362,14 +294,29 @@ function LoginPageClient() {
           )}
         </div>
       </div>
-      <VersionDisplay />
+      <footer className='wrap access-footer'>
+        <span>
+          {cloud
+            ? '收藏与观看记录随账号同步'
+            : '收藏与观看记录保存在当前浏览器'}
+        </span>
+        <a href={PROJECT_URL} target='_blank' rel='noopener noreferrer'>
+          v{CURRENT_VERSION}
+        </a>
+      </footer>
     </main>
   );
 }
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense
+      fallback={
+        <div className='loading-stage'>
+          <ParticleLoader label='正在读取站点设置' />
+        </div>
+      }
+    >
       <LoginPageClient />
     </Suspense>
   );

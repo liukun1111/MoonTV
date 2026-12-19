@@ -52,6 +52,15 @@ function handleAuthFailure(
 
 // 判断是否需要跳过认证的路径
 function shouldSkipAuth(pathname: string): boolean {
+  // 登录页也需要安装、更新 PWA，重定向会阻止浏览器加载 worker。
+  if (
+    pathname === '/sw.js' ||
+    pathname === '/offline.html' ||
+    /^\/workbox-[a-f0-9]+\.js$/.test(pathname)
+  )
+    return true;
+  // 登录背景和预缓存的静态插图。只放行打包的 WebP 文件名。
+  if (/^\/art\/[a-z]+\.webp$/.test(pathname)) return true;
   const skipPaths = [
     '/_next',
     '/favicon.ico',

@@ -1,129 +1,76 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-
-interface ScrollableRowProps {
-  children: React.ReactNode;
-  scrollDistance?: number;
-}
+import { ReactNode, useEffect, useRef, useState } from 'react';
 
 export default function ScrollableRow({
   children,
-  scrollDistance = 1000,
-}: ScrollableRowProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [showLeftScroll, setShowLeftScroll] = useState(false);
-  const [showRightScroll, setShowRightScroll] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-
-  const checkScroll = () => {
-    if (containerRef.current) {
-      const { scrollWidth, clientWidth, scrollLeft } = containerRef.current;
-
-      // 计算是否需要左右滚动按钮
-      const threshold = 1; // 容差值，避免浮点误差
-      const canScrollRight =
-        scrollWidth - (scrollLeft + clientWidth) > threshold;
-      const canScrollLeft = scrollLeft > threshold;
-
-      setShowRightScroll(canScrollRight);
-      setShowLeftScroll(canScrollLeft);
-    }
-  };
-
+  title,
+  actions,
+}: {
+  children: ReactNode;
+  title: string;
+  actions?: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [left, setLeft] = useState(false);
+  const [right, setRight] = useState(false);
   useEffect(() => {
-    checkScroll();
-    const observer = new ResizeObserver(checkScroll);
-    if (containerRef.current) observer.observe(containerRef.current);
-    return () => observer.disconnect();
+    const row = ref.current;
+    if (!row) return;
+    const update = () => {
+      setLeft(row.scrollLeft > 1);
+      setRight(row.scrollWidth - row.scrollLeft - row.clientWidth > 1);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(row);
+    row.addEventListener('scroll', update, { passive: true });
+    return () => {
+      observer.disconnect();
+      row.removeEventListener('scroll', update);
+    };
   }, [children]);
 
   function scroll(direction: number) {
-    const row = containerRef.current;
+    const row = ref.current;
     if (!row) return;
+    const first = row.children[0] as HTMLElement;
+    const second = row.children[1] as HTMLElement;
+    const step = second?.offsetLeft - first?.offsetLeft || row.clientWidth;
+    const count = Math.max(1, Math.round(row.clientWidth / step));
     row.scrollBy({
-      left: direction * Math.min(scrollDistance, row.clientWidth * 0.9),
+      left: direction * count * step,
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
         ? 'auto'
         : 'smooth',
     });
   }
-
   return (
-    <div
-      className='relative'
-      onMouseEnter={() => {
-        setIsHovered(true);
-        // 当鼠标进入时重新检查一次
-        checkScroll();
-      }}
-      onMouseLeave={() => setIsHovered(false)}
-    >
-      <div
-        ref={containerRef}
-        className='flex gap-[2.75%] sm:gap-[2.25%] xl:gap-[1.5%] overflow-x-auto scrollbar-hide py-2 px-1 -mx-1'
-        onScroll={checkScroll}
-      >
+    <section className='shelf' aria-label={title}>
+      <div className='shelf-header'>
+        <h2>{title}</h2>
+        {actions}
+        {(left || right) && (
+          <div className='shelf-controls'>
+            <button
+              aria-label={title + '上一组'}
+              disabled={!left}
+              onClick={() => scroll(-1)}
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <button
+              aria-label={title + '下一组'}
+              disabled={!right}
+              onClick={() => scroll(1)}
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
+        )}
+      </div>
+      <div ref={ref} className='shelf-track scrollbar-hide'>
         {children}
       </div>
-      {showLeftScroll && (
-        <div
-          className={`hidden focus-within:!opacity-100 sm:flex absolute left-0 top-0 bottom-0 w-16 items-center justify-center z-[600] transition-opacity duration-200 ${
-            isHovered ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{
-            background: 'transparent',
-            pointerEvents: 'none', // 允许点击穿透
-          }}
-        >
-          <div
-            className='absolute inset-0 flex items-center justify-center'
-            style={{
-              top: '40%',
-              bottom: '60%',
-              left: '-2.5rem',
-              pointerEvents: 'auto',
-            }}
-          >
-            <button
-              aria-label='向左滚动'
-              onClick={() => scroll(-1)}
-              className='glass-float flex h-11 w-11 items-center justify-center rounded-full'
-            >
-              <ChevronLeft className='w-6 h-6 text-gray-600 dark:text-gray-300' />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {showRightScroll && (
-        <div
-          className={`hidden focus-within:!opacity-100 sm:flex absolute right-0 top-0 bottom-0 w-16 items-center justify-center z-[600] transition-opacity duration-200 ${
-            isHovered ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{
-            background: 'transparent',
-            pointerEvents: 'none', // 允许点击穿透
-          }}
-        >
-          <div
-            className='absolute inset-0 flex items-center justify-center'
-            style={{
-              top: '40%',
-              bottom: '60%',
-              right: '-2.5rem',
-              pointerEvents: 'auto',
-            }}
-          >
-            <button
-              aria-label='向右滚动'
-              onClick={() => scroll(1)}
-              className='glass-float flex h-11 w-11 items-center justify-center rounded-full'
-            >
-              <ChevronRight className='w-6 h-6 text-gray-600 dark:text-gray-300' />
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+    </section>
   );
 }

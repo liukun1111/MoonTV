@@ -38,7 +38,7 @@ export default function CapsuleSwitch({
       </span>
       <div
         ref={track}
-        className='glass-track max-w-full self-start overflow-x-auto'
+        className='glass-track scrollbar-hide max-w-full self-start overflow-x-auto'
         role='group'
         aria-label={label}
       >

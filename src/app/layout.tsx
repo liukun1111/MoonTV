@@ -4,6 +4,8 @@ import type { Metadata, Viewport } from 'next';
 
 import './globals.css';
 import './glass.css';
+import './cinema.css';
+import './media.css';
 import 'sweetalert2/dist/sweetalert2.min.css';
 
 import { getConfig } from '@/lib/config';
@@ -32,7 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#e5e9e9',
+  themeColor: '#0c0d13',
   viewportFit: 'cover',
 };
 
@@ -89,10 +91,6 @@ export default async function RootLayout({
   return (
     <html lang='zh-CN' suppressHydrationWarning>
       <head>
-        <meta
-          name='viewport'
-          content='width=device-width, initial-scale=1.0, viewport-fit=cover'
-        />
         {/* 将配置序列化后直接写入脚本，浏览器端可通过 window.RUNTIME_CONFIG 获取 */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}
         <script
@@ -106,7 +104,7 @@ export default async function RootLayout({
       <body className='min-h-screen font-sans'>
         <ThemeProvider
           attribute='class'
-          defaultTheme='system'
+          defaultTheme='dark'
           enableSystem
           disableTransitionOnChange
         >

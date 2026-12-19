@@ -1,11 +1,12 @@
 'use client';
 
-import { ArrowLeft, LockKeyhole, MoonStar } from 'lucide-react';
+import { ArrowLeft, LockKeyhole } from 'lucide-react';
 import Link from 'next/link';
 import { ReactNode, useState } from 'react';
 
 import { createAdultLibrary } from '@/lib/adult.client';
 
+import { MoonMark } from '@/components/Brand';
 import { SectionContext } from '@/components/SectionContext';
 import { useSite } from '@/components/SiteProvider';
 
@@ -23,8 +24,8 @@ export default function AdultLayout({ children }: { children: ReactNode }) {
   return (
     <main className='grid min-h-[100dvh] place-items-center p-5'>
       <div className='w-full max-w-sm overflow-hidden glass-panel'>
-        <div className='moon-bay relative isolate flex h-32 items-start justify-between overflow-hidden p-6'>
-          <MoonStar size={30} aria-hidden />
+        <div className='private-header relative isolate flex h-32 items-start justify-between overflow-hidden p-6'>
+          <MoonMark />
           <span className='rounded-full border border-white/40 bg-slate-950/60 text-white px-3 py-1 text-sm font-semibold'>
             18+
           </span>
@@ -41,7 +42,7 @@ export default function AdultLayout({ children }: { children: ReactNode }) {
                 岁的用户。专区收藏和观看进度单独保存，搜索词不会写入站内历史。
               </p>
               <button
-                className='glass-button w-full'
+                className='primary-action w-full'
                 onClick={() => setLibrary(createAdultLibrary())}
               >
                 我已满 18 岁，进入专区

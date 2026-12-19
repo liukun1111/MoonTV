@@ -2,15 +2,20 @@
 
 'use client';
 
-import { KeyRound, LogOut, Settings, Shield, User, X } from 'lucide-react';
+import { KeyRound, LogOut, Settings, Shield, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { getAuthInfoFromBrowserCookie } from '@/lib/auth';
 import { clearUserCache } from '@/lib/db.client';
 import { resetProxies } from '@/lib/proxy';
-import { checkForUpdates, CURRENT_VERSION, UpdateStatus } from '@/lib/version';
+import {
+  checkForUpdates,
+  CURRENT_VERSION,
+  PROJECT_URL,
+  UpdateStatus,
+} from '@/lib/version';
 
 import ProxyChoice from './ProxyChoice';
 
@@ -21,6 +26,8 @@ interface AuthInfo {
 
 export const UserMenu: React.FC = () => {
   const router = useRouter();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
@@ -66,19 +73,20 @@ export const UserMenu: React.FC = () => {
         'defaultAggregateSearch'
       );
       if (savedAggregateSearch !== null) {
-        setDefaultAggregateSearch(JSON.parse(savedAggregateSearch));
+        setDefaultAggregateSearch(savedAggregateSearch !== 'false');
       }
 
       const savedEnableOptimization =
         localStorage.getItem('enableOptimization');
       if (savedEnableOptimization !== null) {
-        setEnableOptimization(JSON.parse(savedEnableOptimization));
+        setEnableOptimization(savedEnableOptimization !== 'false');
       }
     }
   }, []);
 
   // 版本检查
   useEffect(() => {
+    if (!isOpen || updateStatus) return;
     const checkUpdate = async () => {
       try {
         const status = await checkForUpdates();
@@ -91,7 +99,50 @@ export const UserMenu: React.FC = () => {
     };
 
     checkUpdate();
-  }, []);
+  }, [isOpen, updateStatus]);
+
+  useEffect(() => {
+    const dialog = panel.current;
+    if (!dialog) return;
+    const button = trigger.current;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusable = () =>
+      Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:enabled, input:enabled, select:enabled, a[href]'
+        )
+      );
+    (isOpen ? focusable()[0] : dialog)?.focus({ preventScroll: true });
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setIsOpen(false);
+        setIsChangePasswordOpen(false);
+        setIsSettingsOpen(false);
+      }
+      if (event.key !== 'Tab') return;
+      const targets = focusable();
+      const first = targets[0];
+      const last = targets[targets.length - 1];
+      if (
+        event.shiftKey &&
+        (document.activeElement === first || document.activeElement === dialog)
+      ) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      document.body.style.overflow = previous;
+      button?.focus({ preventScroll: true });
+    };
+  }, [isOpen, isChangePasswordOpen, isSettingsOpen]);
 
   const handleMenuClick = () => {
     setIsOpen(!isOpen);
@@ -115,6 +166,7 @@ export const UserMenu: React.FC = () => {
   };
 
   const handleAdminPanel = () => {
+    setIsOpen(false);
     router.push('/admin');
   };
 
@@ -240,7 +292,14 @@ export const UserMenu: React.FC = () => {
       />
 
       {/* 菜单面板 */}
-      <div className='glass-float fixed top-16 right-4 w-56 z-[1001] overflow-hidden select-none'>
+      <div
+        ref={panel}
+        tabIndex={-1}
+        role='dialog'
+        aria-modal='true'
+        aria-label='账号与设置'
+        className='glass-float account-menu fixed w-60 z-[1001] overflow-y-auto select-none'
+      >
         {/* 用户信息区域 */}
         <div className='px-3 py-2.5 border-b border-gray-200 dark:border-gray-700 bg-[var(--film)]'>
           <div className='space-y-1'>
@@ -262,7 +321,7 @@ export const UserMenu: React.FC = () => {
             </div>
             <div className='flex items-center justify-between'>
               <div className='font-semibold text-gray-900 dark:text-gray-100 text-sm truncate'>
-                {authInfo?.username || 'default'}
+                {authInfo?.username || '本机用户'}
               </div>
               <div className='text-[10px] text-gray-400 dark:text-gray-500'>
                 数据存储：
@@ -323,7 +382,7 @@ export const UserMenu: React.FC = () => {
           {/* 版本信息 */}
           <button
             onClick={() =>
-              window.open('https://github.com/senshinya/MoonTV', '_blank')
+              window.open(PROJECT_URL, '_blank', 'noopener,noreferrer')
             }
             className='w-full px-3 py-2 text-center flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors text-xs'
           >
@@ -360,6 +419,8 @@ export const UserMenu: React.FC = () => {
 
       {/* 设置面板 */}
       <div
+        ref={panel}
+        tabIndex={-1}
         role='dialog'
         aria-modal='true'
         aria-label='本地设置'
@@ -405,10 +466,11 @@ export const UserMenu: React.FC = () => {
                 <input
                   type='checkbox'
                   className='sr-only peer'
+                  aria-label='默认聚合搜索结果'
                   checked={defaultAggregateSearch}
                   onChange={(e) => handleAggregateToggle(e.target.checked)}
                 />
-                <div className='w-11 h-6 bg-gray-300 rounded-full peer-checked:bg-[var(--slate)] dark:peer-checked:bg-slate-400 transition-colors dark:bg-gray-600'></div>
+                <div className='w-11 h-6 bg-gray-300 rounded-full peer-checked:bg-[var(--primary)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--primary)] peer-focus-visible:ring-offset-2 transition-colors dark:bg-gray-600'></div>
                 <div className='absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform peer-checked:translate-x-5'></div>
               </div>
             </label>
@@ -429,10 +491,11 @@ export const UserMenu: React.FC = () => {
                 <input
                   type='checkbox'
                   className='sr-only peer'
+                  aria-label='启用优选和测速'
                   checked={enableOptimization}
                   onChange={(e) => handleOptimizationToggle(e.target.checked)}
                 />
-                <div className='w-11 h-6 bg-gray-300 rounded-full peer-checked:bg-[var(--slate)] dark:peer-checked:bg-slate-400 transition-colors dark:bg-gray-600'></div>
+                <div className='w-11 h-6 bg-gray-300 rounded-full peer-checked:bg-[var(--primary)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--primary)] peer-focus-visible:ring-offset-2 transition-colors dark:bg-gray-600'></div>
                 <div className='absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform peer-checked:translate-x-5'></div>
               </div>
             </label>
@@ -465,7 +528,14 @@ export const UserMenu: React.FC = () => {
       />
 
       {/* 修改密码面板 */}
-      <div className='fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass-float w-[min(92vw,28rem)] max-h-[90dvh] overflow-y-auto z-[1001] p-6'>
+      <div
+        ref={panel}
+        tabIndex={-1}
+        role='dialog'
+        aria-modal='true'
+        aria-label='修改密码'
+        className='fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 glass-float w-[min(92vw,28rem)] max-h-[90dvh] overflow-y-auto z-[1001] p-6'
+      >
         {/* 标题栏 */}
         <div className='flex items-center justify-between mb-6'>
           <h3 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
@@ -474,7 +544,7 @@ export const UserMenu: React.FC = () => {
           <button
             onClick={handleCloseChangePassword}
             className='w-8 h-8 p-1 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors'
-            aria-label='Close'
+            aria-label='关闭修改密码'
           >
             <X className='w-full h-full' />
           </button>
@@ -552,11 +622,14 @@ export const UserMenu: React.FC = () => {
     <>
       <div className='relative'>
         <button
+          ref={trigger}
+          aria-haspopup='dialog'
           onClick={handleMenuClick}
-          className='glass-icon'
+          className='avatar'
+          aria-expanded={isOpen}
           aria-label='用户菜单'
         >
-          <User className='w-full h-full' />
+          <span aria-hidden />
         </button>
         {updateStatus === UpdateStatus.HAS_UPDATE && (
           <div className='absolute top-[2px] right-[2px] w-2 h-2 bg-yellow-500 rounded-full'></div>

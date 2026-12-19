@@ -1,67 +1,73 @@
+'use client';
+
+import { History } from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+
 import { BackButton } from './BackButton';
+import Brand from './Brand';
 import CloudSync from './CloudSync';
-import MobileBottomNav from './MobileBottomNav';
-import MobileHeader from './MobileHeader';
-import Sidebar from './Sidebar';
+import Navigation from './Navigation';
+import QuickSearch from './QuickSearch';
+import { useSection } from './SectionContext';
+import { useSite } from './SiteProvider';
 import { ThemeToggle } from './ThemeToggle';
 import { UserMenu } from './UserMenu';
 
-interface PageLayoutProps {
-  children: React.ReactNode;
-  activePath?: string;
+function Header({ activePath }: { activePath: string }) {
+  const { siteName } = useSite();
+  const { adult } = useSection();
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 24);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
+  const overlay = activePath === '/' && !scrolled;
+  return (
+    <header className={'app-header' + (overlay ? ' over-scene' : '')}>
+      <div className='wrap header-inner'>
+        {activePath === '/play' && <BackButton />}
+        <Link href='/' aria-label={siteName + ' 首页'}>
+          <Brand name={siteName} />
+        </Link>
+        <Navigation activePath={activePath} />
+        <div className='utilities'>
+          <QuickSearch
+            onSearchPage={activePath === '/search' || activePath === '/adult'}
+          />
+          {!adult && (
+            <Link
+              className='nav-icon'
+              aria-label='观看记录'
+              title='观看记录'
+              href='/library?tab=history'
+            >
+              <History size={21} />
+            </Link>
+          )}
+          <CloudSync />
+          <ThemeToggle />
+          <UserMenu />
+        </div>
+      </div>
+    </header>
+  );
 }
 
-const PageLayout = ({ children, activePath = '/' }: PageLayoutProps) => {
+export default function PageLayout({
+  children,
+  activePath = '/',
+}: {
+  children: React.ReactNode;
+  activePath?: string;
+}) {
   return (
-    <div className='w-full min-h-screen'>
-      {/* 移动端头部 */}
-      <MobileHeader showBackButton={['/play'].includes(activePath)} />
-
-      {/* 主要布局容器 */}
-      <div className='flex md:grid md:grid-cols-[auto_1fr] w-full min-h-screen md:min-h-auto'>
-        {/* 侧边栏 - 桌面端显示，移动端隐藏 */}
-        <div className='hidden md:block'>
-          <Sidebar activePath={activePath} />
-        </div>
-
-        {/* 主内容区域 */}
-        <div className='relative min-w-0 flex-1 transition-all duration-300'>
-          {/* 桌面端左上角返回按钮 */}
-          {['/play'].includes(activePath) && (
-            <div className='absolute top-3 left-2 z-20 hidden md:flex'>
-              <BackButton />
-            </div>
-          )}
-
-          {/* 桌面端顶部按钮 */}
-          <div className='absolute -top-12 left-2 md:top-6 md:left-auto md:right-8 lg:right-12 z-20 flex items-center gap-3'>
-            <div className={activePath === '/play' ? 'ml-12 md:ml-0' : ''}>
-              <CloudSync />
-            </div>
-            <div className='hidden md:flex items-center gap-2'>
-              <ThemeToggle />
-              <UserMenu />
-            </div>
-          </div>
-
-          {/* 主内容 */}
-          <main
-            className='flex-1 md:min-h-0 mb-14 md:mb-0'
-            style={{
-              paddingBottom: 'calc(3.5rem + env(safe-area-inset-bottom))',
-            }}
-          >
-            {children}
-          </main>
-        </div>
-      </div>
-
-      {/* 移动端底部导航 */}
-      <div className='md:hidden'>
-        <MobileBottomNav activePath={activePath} />
-      </div>
+    <div className={'app-shell' + (activePath === '/' ? ' is-home' : '')}>
+      <Header activePath={activePath} />
+      <main>{children}</main>
+      <Navigation mobile activePath={activePath} />
     </div>
   );
-};
-
-export default PageLayout;
+}

@@ -46,65 +46,45 @@ export default function DiscoverRow({
       active = false;
     };
   }, [category, section, attempt, onLoad, proxy]);
-  const fallback = items?.length === 0;
-  const list = fallback
-    ? curated
+  const list = items?.length
+    ? items
+    : curated
         .filter((i) => i.category === category)
-        .map((i) => ({ ...i, id: '', rate: '' }))
-    : items;
+        .map((i) => ({ ...i, id: '' }));
   return (
-    <section className='mb-7'>
-      <div className='mb-2 flex items-center justify-between'>
-        <h2 className='flex items-center gap-2 text-lg font-semibold tracking-tight sm:text-xl'>
-          {fallback ? '精选' : '热门'}
-          {section.label}
-          {fallback && (
+    <ScrollableRow
+      title={(items?.length ? '热门' : '精选') + section.label}
+      actions={
+        <>
+          {items?.length === 0 && (
             <button
               disabled={loading}
               title='热门推荐暂不可用，点击重试'
               aria-label={'重新加载热门' + section.label}
               onClick={() => setAttempt((n) => n + 1)}
-              className='rounded-full p-2 text-slate-500 hover:bg-slate-500/10 hover:text-slate-600 dark:text-slate-400'
+              className='shelf-retry'
             >
               <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             </button>
           )}
-        </h2>
-        <Link
-          href={'/douban?type=' + category}
-          className='flex items-center text-sm text-[var(--muted-foreground)] hover:underline'
-        >
-          查看全部
-          <ChevronRight size={16} />
-        </Link>
-      </div>
-      <ScrollableRow>
-        {list
-          ? list.map((item) => (
-              <div
-                key={item.id || item.title}
-                className='w-[31%] shrink-0 sm:w-[22%] lg:w-[18%] xl:w-[15.4%]'
-              >
-                <VideoCard
-                  from='douban'
-                  title={item.title}
-                  poster={item.poster}
-                  douban_id={item.id}
-                  rate={item.rate}
-                  year={item.year}
-                  type={category === 'movie' ? 'movie' : 'tv'}
-                />
-              </div>
-            ))
-          : Array.from({ length: 6 }, (_, index) => (
-              <div
-                key={index}
-                className='w-[31%] shrink-0 sm:w-[22%] lg:w-[18%] xl:w-[15.4%]'
-              >
-                <div className='aspect-[2/3] animate-pulse rounded-2xl bg-[var(--film)]' />
-              </div>
-            ))}
-      </ScrollableRow>
-    </section>
+          <Link href={'/douban?type=' + category} className='more-link'>
+            查看全部 <ChevronRight size={16} />
+          </Link>
+        </>
+      }
+    >
+      {list.map((item) => (
+        <VideoCard
+          key={item.id || item.title}
+          from='douban'
+          title={item.title}
+          poster={item.poster}
+          douban_id={item.id}
+          rate={item.rate}
+          year={item.year}
+          type={category}
+        />
+      ))}
+    </ScrollableRow>
   );
 }

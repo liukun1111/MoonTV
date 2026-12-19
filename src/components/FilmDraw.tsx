@@ -75,7 +75,7 @@ export default function FilmDraw({
             id='draw-heading'
             className='flex items-center gap-2 text-xl font-bold'
           >
-            <Ticket className='text-slate-600 dark:text-slate-300' />
+            <Ticket className='text-[var(--primary)]' />
             今晚的电影票
           </h2>
           <button
@@ -141,7 +141,7 @@ export default function FilmDraw({
         <div className='my-5 flex items-center justify-between text-sm text-slate-600 dark:text-slate-300'>
           <label className='flex cursor-pointer items-center gap-2'>
             <input
-              className='h-4 w-4 accent-slate-700'
+              className='h-4 w-4 accent-[var(--primary)]'
               type='checkbox'
               checked={unwatched}
               onChange={(e) => change(pool, e.target.checked)}
@@ -160,7 +160,7 @@ export default function FilmDraw({
             再抽一部
           </button>
           {pick ? (
-            <Link href={playbackUrl(pick)} className='glass-button flex-1 py-3'>
+            <Link href={playbackUrl(pick)} className='primary-action flex-1'>
               <Play fill='currentColor' size={16} />
               就看这部
             </Link>

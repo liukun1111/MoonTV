@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { CheckCircle, Heart, Link, PlayCircleIcon } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { ExternalLink, Heart, Play, Star, X } from 'lucide-react';
+import Link from 'next/link';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { generateStorageKey } from '@/lib/db.client';
@@ -9,6 +9,25 @@ import { SearchResult } from '@/lib/types';
 
 import Poster from '@/components/Poster';
 import { useSection } from '@/components/SectionContext';
+
+import { WatchButton } from './Watchlist';
+
+// 对静止的链接测量位置，只变换内部海报，避免边缘追随鼠标抖动。
+function tilt(event: React.PointerEvent<HTMLAnchorElement>) {
+  if (
+    event.pointerType !== 'mouse' ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+    return;
+  const anchor = event.currentTarget;
+  const rect = anchor.getBoundingClientRect();
+  const x = (event.clientX - rect.left) / rect.width;
+  const y = Math.min(1, (event.clientY - rect.top) / (rect.width * 1.5));
+  anchor.style.setProperty('--tilt-x', ((0.5 - y) * 7).toFixed(2) + 'deg');
+  anchor.style.setProperty('--tilt-y', ((x - 0.5) * 8).toFixed(2) + 'deg');
+  anchor.style.setProperty('--glint-x', Math.round(x * 100) + '%');
+  anchor.style.setProperty('--glint-y', Math.round(y * 100) + '%');
+}
 
 interface VideoCardProps {
   id?: string;
@@ -27,6 +46,7 @@ interface VideoCardProps {
   rate?: string;
   items?: SearchResult[];
   type?: string;
+  priority?: boolean;
 }
 
 export default function VideoCard({
@@ -46,6 +66,7 @@ export default function VideoCard({
   rate,
   items,
   type = '',
+  priority,
 }: VideoCardProps) {
   const { adult, library } = useSection();
   const {
@@ -55,8 +76,9 @@ export default function VideoCard({
     saveFavorite,
     subscribeToDataUpdates,
   } = library;
-  const router = useRouter();
-  const [favorited, setFavorited] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [favorited, setFavorited] = useState(from === 'favorite');
 
   const isAggregate = from === 'search' && !!items?.length;
 
@@ -109,6 +131,8 @@ export default function VideoCard({
     ? aggregateData?.first.episodes?.length === 1
       ? 'movie'
       : 'tv'
+    : type === 'show'
+    ? 'tv'
     : type;
 
   // 获取收藏状态
@@ -120,7 +144,7 @@ export default function VideoCard({
         const fav = await isFavorited(actualSource, actualId);
         setFavorited(fav);
       } catch (err) {
-        throw new Error('检查收藏状态失败');
+        setError('无法读取收藏');
       }
     };
 
@@ -145,6 +169,8 @@ export default function VideoCard({
       e.preventDefault();
       e.stopPropagation();
       if (from === 'douban' || !actualSource || !actualId) return;
+      setBusy(true);
+      setError('');
       try {
         if (favorited) {
           // 如果已收藏，删除收藏
@@ -164,7 +190,9 @@ export default function VideoCard({
           setFavorited(true);
         }
       } catch (err) {
-        throw new Error('切换收藏状态失败');
+        setError('未能更新收藏，请重试');
+      } finally {
+        setBusy(false);
       }
     },
     [
@@ -194,214 +222,138 @@ export default function VideoCard({
         await deletePlayRecord(actualSource, actualId);
         onDelete?.();
       } catch (err) {
-        throw new Error('删除播放记录失败');
+        setError('未能删除记录，请重试');
       }
     },
     [from, actualSource, actualId, onDelete, deletePlayRecord]
   );
 
-  const handleClick = useCallback(() => {
-    if (from === 'douban') {
-      router.push(
-        `/play?title=${encodeURIComponent(actualTitle.trim())}${
-          actualYear ? `&year=${actualYear}` : ''
-        }${actualSearchType ? `&stype=${actualSearchType}` : ''}`
-      );
-    } else if (actualSource && actualId) {
-      router.push(
-        `${adult ? '/adult' : ''}/play?source=${encodeURIComponent(
-          actualSource
-        )}&id=${encodeURIComponent(actualId)}&title=${encodeURIComponent(
-          actualTitle
-        )}${actualYear ? `&year=${actualYear}` : ''}${
-          isAggregate ? '&prefer=true' : ''
-        }${
-          actualQuery ? `&stitle=${encodeURIComponent(actualQuery.trim())}` : ''
-        }${actualSearchType ? `&stype=${actualSearchType}` : ''}`
-      );
-    }
-  }, [
-    from,
-    actualSource,
-    actualId,
-    router,
-    actualTitle,
-    actualYear,
-    isAggregate,
-    actualQuery,
-    actualSearchType,
-    adult,
-  ]);
-
-  const config = useMemo(() => {
-    const configs = {
-      playrecord: {
-        showSourceName: true,
-        showProgress: true,
-        showPlayButton: true,
-        showHeart: true,
-        showCheckCircle: true,
-        showDoubanLink: false,
-        showRating: false,
-      },
-      favorite: {
-        showSourceName: true,
-        showProgress: progress > 0,
-        showPlayButton: true,
-        showHeart: true,
-        showCheckCircle: false,
-        showDoubanLink: false,
-        showRating: false,
-      },
-      search: {
-        showSourceName: true,
-        showProgress: false,
-        showPlayButton: true,
-        showHeart: !isAggregate,
-        showCheckCircle: false,
-        showDoubanLink: !adult && !!actualDoubanId,
-        showRating: false,
-      },
-      douban: {
-        showSourceName: false,
-        showProgress: false,
-        showPlayButton: true,
-        showHeart: false,
-        showCheckCircle: false,
-        showDoubanLink: true,
-        showRating: !!rate,
-      },
-    };
-    return configs[from] || configs.search;
-  }, [from, isAggregate, actualDoubanId, rate, progress, adult]);
-
+  const params = new URLSearchParams({ title: actualTitle.trim() });
+  if (actualYear) params.set('year', actualYear);
+  if (actualSearchType) params.set('stype', actualSearchType);
+  if (from !== 'douban' && actualSource && actualId) {
+    params.set('source', actualSource);
+    params.set('id', actualId);
+    if (isAggregate) params.set('prefer', 'true');
+    if (actualQuery) params.set('stitle', actualQuery.trim());
+  }
+  const target = (adult ? '/adult/play?' : '/play?') + params;
+  const origin = isAggregate ? items?.length + ' 个片源' : source_name;
+  const episodeLabel =
+    actualEpisodes && actualEpisodes > 1
+      ? currentEpisode
+        ? '第 ' + currentEpisode + ' 集'
+        : '全 ' + actualEpisodes + ' 集'
+      : '';
+  const yearLabel = actualYear && actualYear !== 'unknown' ? actualYear : '';
+  const badge = Number(rate) > 0 ? rate : '';
+  const progressValue = Math.min(100, Math.max(0, Math.round(progress)));
+  const details = [yearLabel, origin].filter(Boolean).join(' · ');
   return (
-    <div className='group relative w-full rounded-lg bg-transparent cursor-pointer transition-all duration-300 ease-in-out motion-safe:hover:-translate-y-1 hover:z-10'>
-      {/* 海报容器 */}
-      <button
-        aria-label={'播放 ' + actualTitle}
-        onClick={handleClick}
-        className='absolute inset-0 z-[1] rounded-2xl'
-      />
-      <div className='relative aspect-[2/3] overflow-hidden poster-frame rounded-2xl bg-[var(--film)]'>
-        <Poster
-          src={actualPoster}
-          title={actualTitle}
-          year={actualYear}
-          showTitle={from === 'douban' && !actualPoster}
-        />
-        {/* 悬浮遮罩 */}
-        <div className='absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 transition-opacity duration-300 ease-in-out group-hover:opacity-100' />
-
-        {/* 播放按钮 */}
-        {config.showPlayButton && (
-          <div className='absolute inset-0 flex items-center justify-center opacity-0 transition-all duration-300 ease-in-out delay-75 group-hover:opacity-100 group-hover:scale-100'>
-            <PlayCircleIcon
-              size={50}
-              strokeWidth={0.8}
-              className='text-white fill-transparent transition-all duration-300 ease-out hover:fill-white hover:scale-[1.1]'
-            />
+    <article className='movie-card'>
+      <Link
+        href={target}
+        prefetch={false}
+        className='card-link'
+        onPointerMove={tilt}
+        aria-label={'播放《' + actualTitle + '》'}
+      >
+        <div className='poster-frame'>
+          <Poster
+            priority={priority}
+            src={actualPoster}
+            title={actualTitle}
+            year={actualYear}
+          />
+          {episodeLabel && (
+            <span className='episode-badge'>{episodeLabel}</span>
+          )}
+          <div className='card-play' aria-hidden>
+            <Play fill='currentColor' size={21} />
           </div>
-        )}
-
-        {/* 操作按钮 */}
-        {(config.showHeart || config.showCheckCircle) && (
-          <div className='absolute bottom-2 right-2 z-[2] flex gap-1 rounded-full bg-slate-950/60 opacity-100 sm:opacity-0 group-focus-within:opacity-100 transition-all duration-300 ease-in-out group-hover:opacity-100 group-hover:translate-y-0'>
-            {config.showCheckCircle && (
-              <button
-                type='button'
-                className='p-2 text-white hover:text-slate-300'
-                aria-label={'移除观看记录 ' + actualTitle}
-                onClick={handleDeleteRecord}
-              >
-                <CheckCircle size={18} />
-              </button>
-            )}
-            {config.showHeart && (
-              <button
-                type='button'
-                className='p-2'
-                aria-label={(favorited ? '取消收藏 ' : '收藏 ') + actualTitle}
-                aria-pressed={favorited}
-                onClick={handleToggleFavorite}
-              >
-                <Heart
-                  size={18}
-                  className={
-                    favorited
-                      ? 'fill-rose-500 stroke-rose-500'
-                      : 'stroke-white hover:stroke-rose-400'
-                  }
-                />
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* 徽章 */}
-        {config.showRating && rate && (
-          <div className='absolute top-2 right-2 bg-slate-950/80 text-amber-300 text-xs font-bold px-2 h-6 gap-1 rounded-md flex items-center justify-center shadow-md transition-all duration-300 ease-out group-hover:scale-110'>
-            ★ {rate}
-          </div>
-        )}
-
-        {actualEpisodes && actualEpisodes > 1 && (
-          <div className='absolute top-2 right-2 bg-slate-600 text-white text-xs font-semibold px-2 py-1 rounded-md shadow-md transition-all duration-300 ease-out group-hover:scale-110'>
-            {currentEpisode
-              ? `${currentEpisode}/${actualEpisodes}`
-              : actualEpisodes}
-          </div>
-        )}
-
-        {/* 豆瓣链接 */}
-        {config.showDoubanLink && actualDoubanId && (
-          <a
-            href={`https://movie.douban.com/subject/${actualDoubanId}`}
-            target='_blank'
-            rel='noopener noreferrer'
-            onClick={(e) => e.stopPropagation()}
-            aria-label={'在豆瓣查看 ' + actualTitle}
-            className='absolute top-2 left-2 z-[2] opacity-0 focus:opacity-100 -translate-x-2 transition-all duration-300 ease-in-out delay-100 group-hover:opacity-100 group-hover:translate-x-0'
-          >
-            <div className='bg-slate-600 text-white text-xs font-bold w-7 h-7 rounded-full flex items-center justify-center shadow-md hover:bg-slate-700 hover:scale-[1.1] transition-all duration-300 ease-out'>
-              <Link size={16} />
+          {progress > 0 && (
+            <div
+              className='card-progress'
+              aria-label={'已看 ' + progressValue + '%'}
+            >
+              <span style={{ width: progressValue + '%' }} />
             </div>
+          )}
+        </div>
+        <div className='card-title' title={actualTitle}>
+          {actualTitle}
+        </div>
+        {(details || badge) && (
+          <div className='card-details'>
+            <span>{details}</span>
+            {badge && (
+              <span className='card-rating'>
+                <Star fill='currentColor' size={13} />
+                {badge}
+              </span>
+            )}
+          </div>
+        )}
+      </Link>
+      <div className='card-actions'>
+        {from === 'douban' ? (
+          <WatchButton
+            compact
+            item={{
+              title: actualTitle,
+              year: actualYear || '',
+              category:
+                type === 'show' ? 'show' : type === 'tv' ? 'tv' : 'movie',
+              poster: actualPoster,
+              rate,
+            }}
+          />
+        ) : (
+          <button
+            className='card-action like'
+            aria-pressed={favorited}
+            disabled={busy}
+            title={favorited ? '取消收藏' : '收藏'}
+            aria-label={
+              (favorited ? '取消收藏' : '收藏') + '《' + actualTitle + '》'
+            }
+            onClick={handleToggleFavorite}
+          >
+            <Heart size={17} fill={favorited ? 'currentColor' : 'none'} />
+          </button>
+        )}
+        {from === 'playrecord' && (
+          <button
+            className='card-action'
+            onClick={handleDeleteRecord}
+            title='删除观看记录'
+            aria-label={'删除《' + actualTitle + '》的观看记录'}
+          >
+            <X size={17} />
+          </button>
+        )}
+        {!adult && Number(actualDoubanId) > 0 && (
+          <a
+            href={
+              'https://movie.douban.com/subject/' +
+              encodeURIComponent(actualDoubanId) +
+              '/'
+            }
+            rel='noopener noreferrer'
+            target='_blank'
+            title='在豆瓣查看'
+            aria-label={'在豆瓣查看《' + actualTitle + '》'}
+            className='card-action'
+          >
+            <ExternalLink size={16} />
           </a>
         )}
       </div>
-
-      {/* 进度条 */}
-      {config.showProgress && progress !== undefined && (
-        <div className='mt-1 h-1 w-full bg-gray-200 rounded-full overflow-hidden'>
-          <div
-            className='h-full bg-slate-600 transition-all duration-500 ease-out'
-            style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
-          />
-        </div>
+      {error && (
+        <span className='card-error' role='alert'>
+          {error}
+        </span>
       )}
-
-      {/* 标题与来源 */}
-      {!(from === 'douban' && !actualPoster) && (
-        <div className='mt-2 text-center'>
-          <div className='relative'>
-            <span className='block text-sm font-semibold truncate text-gray-900 dark:text-gray-100 transition-colors duration-300 ease-in-out group-hover:text-slate-600 dark:group-hover:text-slate-400 peer'>
-              {actualTitle}
-            </span>
-            {/* 自定义 tooltip */}
-            <div className='absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-1 bg-gray-800 text-white text-xs rounded-md shadow-lg opacity-0 invisible peer-hover:opacity-100 peer-hover:visible transition-all duration-200 ease-out delay-100 whitespace-nowrap pointer-events-none'>
-              {actualTitle}
-              <div className='absolute top-full left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-800'></div>
-            </div>
-          </div>
-          {config.showSourceName && source_name && (
-            <span className='block text-xs text-gray-500 dark:text-gray-400 mt-1'>
-              <span className='inline-block border rounded px-2 py-0.5 border-gray-500/60 dark:border-gray-400/60 transition-all duration-300 ease-in-out group-hover:border-[var(--border)] group-hover:text-slate-600 dark:group-hover:text-slate-400'>
-                {source_name}
-              </span>
-            </span>
-          )}
-        </div>
-      )}
-    </div>
+    </article>
   );
 }
