@@ -1,3 +1,5 @@
+import { getAuthInfoFromBrowserCookie } from './auth';
+
 export type ProxyKind = 'douban' | 'image';
 export type ProxyMode = 'direct' | 'builtin' | 'custom';
 
@@ -76,9 +78,31 @@ export function resetProxies() {
   window.dispatchEvent(new Event('proxychange'));
 }
 
+// 访客可使用豆瓣封面代理，其他来源的图片仍由浏览器直连。
+export function isGuestPoster(src: string) {
+  try {
+    const url = new URL(src);
+    return (
+      url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      /^img\d*\.doubanio\.com$/.test(url.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function processImageUrl(original: string, prefix: string | null) {
   if (!prefix || !original || original.startsWith(prefix)) return original;
   const src = original.startsWith('//') ? 'https:' + original : original;
   if (!/^https?:\/\//i.test(src)) return original;
+  if (
+    prefix === imageEndpoint &&
+    getAuthInfoFromBrowserCookie()?.role === 'guest' &&
+    !isGuestPoster(src)
+  )
+    return original;
   return prefix + encodeURIComponent(src);
 }

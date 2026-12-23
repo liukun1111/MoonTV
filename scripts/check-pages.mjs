@@ -99,6 +99,59 @@ try {
         .map((s) => db.prepare(s))
     );
   }
+  // 访客不新建账号，只能读取内容。关闭入口后旧会话也失效。
+  assert.equal(
+    (await (await request('server-config')).json()).AllowGuest,
+    true
+  );
+  const guest = await request('login', { mode: 'guest' });
+  const cookie = guest.headers
+    .getSetCookie()
+    .map((c) => c.split(';')[0])
+    .join('; ');
+  const readAsGuest = (path, method = 'GET') =>
+    mf.dispatchFetch('http://127.0.0.1/api/' + path, {
+      method,
+      headers: { cookie },
+    });
+  assert.equal((await readAsGuest('search')).status, 200);
+  for (const path of [
+    'favorites',
+    'playrecords',
+    'searchhistory',
+    'skipconfigs',
+    'admin/config',
+  ]) {
+    for (const method of ['GET', 'POST', 'DELETE'])
+      assert.equal(
+        (await readAsGuest(path, method)).status,
+        401,
+        path + ' ' + method
+      );
+  }
+  assert.equal((await readAsGuest('change-password', 'POST')).status, 401);
+  assert.equal(
+    (await readAsGuest('image-proxy?url=https://example.org/cover.jpg')).status,
+    403
+  );
+  assert.equal(
+    (await db.prepare('SELECT count(*) AS n FROM users').first()).n,
+    0
+  );
+  await mf.setOptions({
+    ...options,
+    bindings: { ...options.bindings, ENABLE_GUEST: 'false' },
+  });
+  assert.equal(
+    (await (await request('server-config')).json()).AllowGuest,
+    false
+  );
+  await request('login', { mode: 'guest' }, 403);
+  assert.equal((await readAsGuest('search')).status, 401);
+  await mf.setOptions(options);
+  console.log(
+    'PASS signed guest session, no D1 account, access restrictions and guest shutdown'
+  );
   const email = 'viewer@example.org';
   await issue(email, 403);
   const { stdout } = await promisify(execFile)(process.execPath, [

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getAuthInfoFromCookie } from './auth';
+import { getAuthInfoFromCookie, Profile } from './auth';
 
 const lifetime = 7 * 24 * 60 * 60;
 const encoder = new TextEncoder();
@@ -29,7 +29,7 @@ function payload(
 export async function createSession(
   req: NextRequest,
   username?: string,
-  role: 'owner' | 'admin' | 'user' = 'user',
+  role: Profile['role'] = 'user',
   version?: string
 ) {
   const secret = process.env.PASSWORD;
@@ -66,7 +66,8 @@ export async function createSession(
 export async function validSession(
   req: NextRequest,
   secret: string,
-  local: boolean
+  local: boolean,
+  acceptGuest = false
 ) {
   const auth = getAuthInfoFromCookie(req);
   const signature = req.cookies.get('session')?.value;
@@ -79,7 +80,14 @@ export async function validSession(
     return false;
   const age = Date.now() - auth.timestamp;
   if (age < 0 || age >= lifetime * 1000) return false;
-  if (
+  if (auth.role === 'guest') {
+    if (
+      !acceptGuest ||
+      auth.username !== undefined ||
+      auth.version !== undefined
+    )
+      return false;
+  } else if (
     local
       ? auth.username !== undefined
       : typeof auth.username !== 'string' || !auth.username

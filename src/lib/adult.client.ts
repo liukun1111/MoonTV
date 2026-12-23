@@ -1,28 +1,24 @@
-import { getAuthInfoFromBrowserCookie } from './auth';
 import {
   CacheUpdateEvent,
   Favorite,
   generateStorageKey,
   PlayRecord,
 } from './db.client';
+import { localKey, sameViewer, STORAGE_TYPE } from './storage.client';
 import { SkipConfig } from './types';
 
 // 每次确认进入后创建独立实例。账号模式的专区数据只留在本次页面的内存里，
 // 不写入普通区的持久缓存，也不向普通区广播变更。
 export function createAdultLibrary() {
-  const owner = getAuthInfoFromBrowserCookie()?.username;
-  const local =
-    (window as Window & { RUNTIME_CONFIG?: { STORAGE_TYPE?: string } })
-      .RUNTIME_CONFIG?.STORAGE_TYPE === 'localstorage';
+  const local = STORAGE_TYPE === 'localstorage';
   const events = new EventTarget();
   const checkOwner = () => {
-    if (getAuthInfoFromBrowserCookie()?.username !== owner)
-      throw new Error('账号已切换');
+    if (!sameViewer()) throw new Error('账号已切换');
   };
 
   function collection<T>(name: string, field: string, event: CacheUpdateEvent) {
     const path = '/api/' + name + '?scope=adult';
-    const localKey = 'moontv:adult:' + name;
+    const storageKey = localKey('moontv:adult:' + name);
     let snapshot: Record<string, T> | undefined;
     let pending: Promise<Record<string, T>> | undefined;
     let writes = Promise.resolve();
@@ -46,7 +42,7 @@ export function createAdultLibrary() {
     async function read() {
       checkOwner();
       if (local)
-        return JSON.parse(localStorage.getItem(localKey) || '{}') as Record<
+        return JSON.parse(localStorage.getItem(storageKey) || '{}') as Record<
           string,
           T
         >;
@@ -73,7 +69,7 @@ export function createAdultLibrary() {
         const next = key ? { ...(snapshot ?? (await read())) } : {};
         if (key && value) next[key] = value;
         else if (key) delete next[key];
-        if (local) localStorage.setItem(localKey, JSON.stringify(next));
+        if (local) localStorage.setItem(storageKey, JSON.stringify(next));
         else if (value)
           await request('', {
             method: 'POST',

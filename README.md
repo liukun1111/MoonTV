@@ -225,6 +225,12 @@ networks:
 
 如需手动同步主仓库更新，也可以使用 GitHub 官方的 [Sync fork](https://docs.github.com/cn/github/collaborating-with-issues-and-pull-requests/syncing-a-fork) 功能。
 
+## 访客模式
+
+登录页选择 **以访客身份进入**，无需创建账号。想看、收藏、播放进度、搜索历史和跳过片头片尾的设置只保存在当前浏览器。退出访客模式后记录保留，重新进入时可继续观看。登录账号不会合并或上传这些数据。共用同一浏览器的人可以看到访客记录，清除网站数据后无法恢复。
+
+默认仅在已设置站点密码、`NEXT_PUBLIC_ENABLE_REGISTER=true` 且管理面板允许注册的账号站点显示。要独立开放访客入口，可设置 `ENABLE_GUEST=true`。这允许任何人免登录搜索和播放，私人站点请设置 `ENABLE_GUEST=false`，同时停止已有访客的访问。访客不能使用账号同步、修改密码或进入管理面板。内置图片代理对访客只代理豆瓣封面。
+
 ## 环境变量
 
 | 变量                              | 说明                                    | 可选值                           | 默认值                                                                                                                     |
@@ -238,6 +244,7 @@ networks:
 | UPSTASH_URL                       | upstash redis 连接 url                  | 连接 url                         | 空                                                                                                                         |
 | UPSTASH_TOKEN                     | upstash redis 连接 token                | 连接 token                       | 空                                                                                                                         |
 | NEXT_PUBLIC_ENABLE_REGISTER       | 新数据库初始注册开关，限非 localstorage | true / false                     | false                                                                                                                      |
+| ENABLE_GUEST                      | 独立控制访客模式                        | true / false                     | 跟随公开注册状态，纯密码站点默认关闭                                                                                       |
 | NEXT_PUBLIC_SEARCH_MAX_PAGE       | 搜索接口可拉取的最大页数                | 1-50                             | 5                                                                                                                          |
 | NEXT_PUBLIC_IMAGE_PROXY           | 默认的浏览器端图片代理                  | url prefix                       | (空)                                                                                                                       |
 | NEXT_PUBLIC_DOUBAN_PROXY          | 默认的浏览器端豆瓣数据代理              | url prefix                       | (空)                                                                                                                       |

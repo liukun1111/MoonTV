@@ -1,8 +1,8 @@
 import type { NextRequest } from 'next/server';
 
-interface Profile {
+export interface Profile {
   username?: string;
-  role: 'owner' | 'admin' | 'user';
+  role: 'owner' | 'admin' | 'user' | 'guest';
   timestamp: number;
   version?: string;
 }

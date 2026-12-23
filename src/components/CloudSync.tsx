@@ -3,7 +3,7 @@
 import { Cloud, CloudOff, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { getAuthInfoFromBrowserCookie } from '@/lib/auth';
+import { sameViewer, STORAGE_TYPE } from '@/lib/storage.client';
 
 import { useSection } from '@/components/SectionContext';
 
@@ -36,26 +36,25 @@ export default function CloudSync() {
     }
   }, [refreshAllCache]);
   useEffect(() => {
-    const account = getAuthInfoFromBrowserCookie()?.username;
-    if (!account) {
-      setState('local');
-      return;
-    }
+    const local = STORAGE_TYPE === 'localstorage';
+    if (local) setState('local');
     function resume() {
       if (document.hidden) return;
-      if (account !== getAuthInfoFromBrowserCookie()?.username) {
+      if (!sameViewer()) {
         window.location.reload();
         return;
       }
-      sync();
+      if (!local) sync();
     }
     resume();
-    const timer = window.setInterval(resume, 60000);
-    window.addEventListener('online', resume);
+    const timer = local ? undefined : window.setInterval(resume, 60000);
+    if (!local) window.addEventListener('online', resume);
+    window.addEventListener('pageshow', resume);
     document.addEventListener('visibilitychange', resume);
     return () => {
       clearInterval(timer);
       window.removeEventListener('online', resume);
+      window.removeEventListener('pageshow', resume);
       document.removeEventListener('visibilitychange', resume);
     };
   }, [sync]);

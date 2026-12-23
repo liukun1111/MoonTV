@@ -27,7 +27,9 @@ const Watchlist = createContext<{
 export const useWatchlist = () => useContext(Watchlist);
 
 function storageKey() {
-  const user = getAuthInfoFromBrowserCookie()?.username;
+  const profile = getAuthInfoFromBrowserCookie();
+  if (profile?.role === 'guest') return 'moontv:watchlist:guest';
+  const user = profile?.username;
   return 'moontv:watchlist:' + (user ? 'user:' + user : 'local');
 }
 
@@ -46,6 +48,7 @@ function read(key: string): Saved[] {
 
 // 未匹配到片源的影片没有 source/id。和绑定片源的收藏分开存储。
 export function WatchlistProvider({ children }: { children: ReactNode }) {
+  const [key] = useState(storageKey);
   const [items, setItems] = useState<Saved[]>();
   const keys = useMemo(() => new Set(items?.map(identity)), [items]);
   const [notice, setNotice] = useState<{ text: string; link?: boolean }>();
@@ -53,7 +56,6 @@ export function WatchlistProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const sync = (event?: StorageEvent) => {
       try {
-        const key = storageKey();
         if (event?.key && event.key !== key) return;
         setItems(read(key));
       } catch {
@@ -63,7 +65,7 @@ export function WatchlistProvider({ children }: { children: ReactNode }) {
     sync();
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
-  }, []);
+  }, [key]);
 
   useEffect(() => {
     if (!notice) return;
@@ -73,7 +75,6 @@ export function WatchlistProvider({ children }: { children: ReactNode }) {
 
   const toggle = ({ title, year, category, poster, rate }: Saved) => {
     try {
-      const key = storageKey();
       const current = read(key);
       const rest = current.filter(
         (item) => identity(item) !== identity({ title, year })

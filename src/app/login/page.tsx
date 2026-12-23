@@ -2,10 +2,11 @@
 
 'use client';
 
-import { ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, MonitorSmartphone } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 
+import { canVisitAsGuest } from '@/lib/guest';
 import { CURRENT_VERSION, PROJECT_URL } from '@/lib/version';
 
 import Brand from '@/components/Brand';
@@ -15,6 +16,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 
 type Settings = {
   StorageType: string;
+  AllowGuest: boolean;
   AllowRegister: boolean;
   RequireEmail: boolean;
 };
@@ -89,7 +91,7 @@ function LoginPageClient() {
     }
   }
 
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
+  function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!settings || busy || sending) return;
     const data = new FormData(e.currentTarget);
@@ -99,20 +101,29 @@ function LoginPageClient() {
       setError('两次输入的密码不一致');
       return;
     }
+    signIn({
+      username,
+      password,
+      ...(register && settings.RequireEmail
+        ? { email: data.get('email'), code: data.get('code') }
+        : {}),
+    });
+  }
+
+  async function signIn(body: Record<string, unknown>) {
+    if (!settings || busy || sending) return;
+    const guest = body.mode === 'guest';
     setBusy(true);
     setError('');
     try {
-      const res = await fetch(register ? '/api/register' : '/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username,
-          password,
-          ...(register && settings.RequireEmail
-            ? { email: data.get('email'), code: data.get('code') }
-            : {}),
-        }),
-      });
+      const res = await fetch(
+        register && !guest ? '/api/register' : '/api/login',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }
+      );
       if (!res.ok) {
         setError((await res.json()).error || '请求失败，请重试');
         return;
@@ -123,7 +134,8 @@ function LoginPageClient() {
       );
       window.location.replace(
         target.origin === window.location.origin &&
-          target.protocol === window.location.protocol
+          target.protocol === window.location.protocol &&
+          (!guest || canVisitAsGuest(target.pathname))
           ? target.href
           : '/'
       );
@@ -278,10 +290,27 @@ function LoginPageClient() {
               {!busy && <ArrowRight size={17} />}
             </button>
           </form>
+          {!register && settings?.AllowGuest && (
+            <div className='guest-entry'>
+              <button
+                type='button'
+                className='glass-button w-full'
+                aria-describedby='guest-note'
+                disabled={busy || sending}
+                onClick={() => signIn({ mode: 'guest' })}
+              >
+                <MonitorSmartphone size={18} aria-hidden />
+                以访客身份进入
+              </button>
+              <p id='guest-note'>
+                收藏、进度和搜索记录仅保存在此浏览器，不会同步到账号。
+              </p>
+            </div>
+          )}
           {cloud && settings?.AllowRegister && (
             <button
               disabled={busy || sending}
-              className='mt-6 text-sm font-semibold text-[var(--primary)] hover:underline'
+              className='mt-5 w-full text-center text-sm font-semibold text-[var(--primary)] hover:underline'
               onClick={() => {
                 setRegister(!register);
                 setSentTo('');
@@ -297,7 +326,7 @@ function LoginPageClient() {
       <footer className='wrap access-footer'>
         <span>
           {cloud
-            ? '收藏与观看记录随账号同步'
+            ? '登录账号可同步收藏与观看记录'
             : '收藏与观看记录保存在当前浏览器'}
         </span>
         <a href={PROJECT_URL} target='_blank' rel='noopener noreferrer'>

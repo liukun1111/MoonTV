@@ -1,9 +1,12 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+
+import { getAuthInfoFromCookie } from '@/lib/auth';
+import { isGuestPoster } from '@/lib/proxy';
 
 export const runtime = 'edge';
 
 // OrionTV 兼容接口
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const imageUrl = searchParams.get('url');
 
@@ -11,8 +14,16 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Missing image URL' }, { status: 400 });
   }
 
+  const guest = getAuthInfoFromCookie(request)?.role === 'guest';
+  if (guest && !isGuestPoster(imageUrl))
+    return NextResponse.json(
+      { error: '访客仅可代理豆瓣封面' },
+      { status: 403 }
+    );
+
   try {
     const imageResponse = await fetch(imageUrl, {
+      redirect: guest ? 'error' : 'follow',
       headers: {
         Referer: 'https://movie.douban.com/',
         'User-Agent':
@@ -28,6 +39,12 @@ export async function GET(request: Request) {
     }
 
     const contentType = imageResponse.headers.get('content-type');
+
+    if (
+      guest &&
+      !/^image\/(jpeg|png|gif|webp|avif)(;|$)/i.test(contentType || '')
+    )
+      return NextResponse.json({ error: '不支持的图片类型' }, { status: 415 });
 
     if (!imageResponse.body) {
       return NextResponse.json(

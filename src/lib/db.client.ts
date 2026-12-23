@@ -15,6 +15,7 @@
  */
 
 import { getAuthInfoFromBrowserCookie } from './auth';
+import { localKey, sameViewer, STORAGE_TYPE } from './storage.client';
 import { SkipConfig } from './types';
 
 // 全局错误触发函数
@@ -68,29 +69,15 @@ interface UserCacheStore {
 }
 
 // ---- 常量 ----
-const PLAY_RECORDS_KEY = 'moontv_play_records';
-const FAVORITES_KEY = 'moontv_favorites';
-const SEARCH_HISTORY_KEY = 'moontv_search_history';
+const PLAY_RECORDS_KEY = localKey('moontv_play_records');
+const FAVORITES_KEY = localKey('moontv_favorites');
+const SEARCH_HISTORY_KEY = localKey('moontv_search_history');
+const SKIP_CONFIGS_KEY = localKey('moontv_skip_configs');
 
 // 缓存相关常量
 const CACHE_PREFIX = 'moontv_cache_';
 const CACHE_VERSION = '1.0.0';
 const CACHE_EXPIRE_TIME = 60 * 60 * 1000; // 一小时缓存过期
-
-// ---- 环境变量 ----
-const STORAGE_TYPE = (() => {
-  const raw =
-    (typeof window !== 'undefined' &&
-      (window as any).RUNTIME_CONFIG?.STORAGE_TYPE) ||
-    (process.env.STORAGE_TYPE as
-      | 'localstorage'
-      | 'redis'
-      | 'd1'
-      | 'upstash'
-      | undefined) ||
-    'localstorage';
-  return raw;
-})();
 
 // ---------------- 搜索历史相关常量 ----------------
 // 搜索历史最大保存条数
@@ -112,7 +99,7 @@ class HybridCacheManager {
    */
   private getCurrentUsername(): string | null {
     const authInfo = getAuthInfoFromBrowserCookie();
-    return authInfo?.username || null;
+    return sameViewer() ? authInfo?.username || null : null;
   }
 
   /**
@@ -440,7 +427,7 @@ async function handleDatabaseOperationFailure(
 }
 
 // 页面加载时清理过期缓存
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && STORAGE_TYPE !== 'localstorage') {
   setTimeout(() => cacheManager.clearExpiredCaches(), 1000);
 }
 
@@ -452,6 +439,7 @@ async function fetchWithAuth(
   url: string,
   options?: RequestInit
 ): Promise<Response> {
+  if (!sameViewer()) throw new Error('账号已切换');
   const path = url.split('?')[0];
   const write = options?.method && options.method !== 'GET';
   if (write) {
@@ -1256,10 +1244,10 @@ export async function saveSkipConfig(
   }
 
   try {
-    const raw = localStorage.getItem('moontv_skip_configs');
+    const raw = localStorage.getItem(SKIP_CONFIGS_KEY);
     const configs = raw ? (JSON.parse(raw) as Record<string, SkipConfig>) : {};
     configs[key] = config;
-    localStorage.setItem('moontv_skip_configs', JSON.stringify(configs));
+    localStorage.setItem(SKIP_CONFIGS_KEY, JSON.stringify(configs));
     window.dispatchEvent(
       new CustomEvent('skipConfigsUpdated', {
         detail: configs,
@@ -1286,7 +1274,7 @@ export async function getAllSkipConfigs(): Promise<Record<string, SkipConfig>> {
 
   // localStorage 模式
   try {
-    const raw = localStorage.getItem('moontv_skip_configs');
+    const raw = localStorage.getItem(SKIP_CONFIGS_KEY);
     if (!raw) return {};
     return JSON.parse(raw) as Record<string, SkipConfig>;
   } catch (err) {
@@ -1339,11 +1327,11 @@ export async function deleteSkipConfig(
   }
 
   try {
-    const raw = localStorage.getItem('moontv_skip_configs');
+    const raw = localStorage.getItem(SKIP_CONFIGS_KEY);
     if (raw) {
       const configs = JSON.parse(raw) as Record<string, SkipConfig>;
       delete configs[key];
-      localStorage.setItem('moontv_skip_configs', JSON.stringify(configs));
+      localStorage.setItem(SKIP_CONFIGS_KEY, JSON.stringify(configs));
       window.dispatchEvent(
         new CustomEvent('skipConfigsUpdated', {
           detail: configs,

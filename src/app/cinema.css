@@ -1107,6 +1107,21 @@
   font-size: 0.95rem;
   border-radius: 0.9rem;
 }
+.guest-entry {
+  margin-top: 0.75rem;
+  text-align: center;
+}
+.guest-entry .glass-button {
+  min-height: 2.85rem;
+  border-radius: 0.9rem;
+}
+.guest-entry p {
+  margin: 0.6rem auto 0;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+  text-wrap: balance;
+}
 .access-panel .primary-action svg {
   transition: transform 0.25s var(--ease);
 }
@@ -1165,6 +1180,9 @@
     justify-content: center;
     align-items: flex-end;
     padding-block: clamp(110px, 23svh, 230px) 2.5rem;
+  }
+  .access-content:has(.guest-entry) {
+    padding-top: clamp(1.5rem, 100svh - 735px, 23svh);
   }
   .access-panel {
     margin: 0;

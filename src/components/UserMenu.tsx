@@ -7,9 +7,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { getAuthInfoFromBrowserCookie } from '@/lib/auth';
+import { getAuthInfoFromBrowserCookie, Profile } from '@/lib/auth';
 import { clearUserCache } from '@/lib/db.client';
 import { resetProxies } from '@/lib/proxy';
+import { STORAGE_TYPE } from '@/lib/storage.client';
 import {
   checkForUpdates,
   CURRENT_VERSION,
@@ -19,11 +20,6 @@ import {
 
 import ProxyChoice from './ProxyChoice';
 
-interface AuthInfo {
-  username?: string;
-  role?: 'owner' | 'admin' | 'user';
-}
-
 export const UserMenu: React.FC = () => {
   const router = useRouter();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -31,8 +27,8 @@ export const UserMenu: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
-  const [authInfo, setAuthInfo] = useState<AuthInfo | null>(null);
-  const [storageType, setStorageType] = useState<string>('localstorage');
+  const [authInfo, setAuthInfo] = useState<Profile | null>(null);
+  const guest = authInfo?.role === 'guest';
   const [mounted, setMounted] = useState(false);
 
   // 设置相关状态
@@ -52,18 +48,7 @@ export const UserMenu: React.FC = () => {
   // 确保组件已挂载
   useEffect(() => {
     setMounted(true);
-  }, []);
-
-  // 获取认证信息和存储类型
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const auth = getAuthInfoFromBrowserCookie();
-      setAuthInfo(auth);
-
-      const type =
-        (window as any).RUNTIME_CONFIG?.STORAGE_TYPE || 'localstorage';
-      setStorageType(type);
-    }
+    setAuthInfo(getAuthInfoFromBrowserCookie());
   }, []);
 
   // 从 localStorage 读取设置
@@ -162,7 +147,7 @@ export const UserMenu: React.FC = () => {
     } catch (error) {
       console.error('注销请求失败:', error);
     }
-    window.location.href = '/';
+    window.location.replace('/login');
   };
 
   const handleAdminPanel = () => {
@@ -266,7 +251,7 @@ export const UserMenu: React.FC = () => {
 
   // 检查是否显示修改密码按钮
   const showChangePassword =
-    authInfo?.role !== 'owner' && storageType !== 'localstorage';
+    !guest && authInfo?.role !== 'owner' && STORAGE_TYPE !== 'localstorage';
 
   // 角色中文映射
   const getRoleText = (role?: string) => {
@@ -275,6 +260,8 @@ export const UserMenu: React.FC = () => {
         return '站长';
       case 'admin':
         return '管理员';
+      case 'guest':
+        return '访客';
       case 'user':
         return '用户';
       default:
@@ -321,11 +308,13 @@ export const UserMenu: React.FC = () => {
             </div>
             <div className='flex items-center justify-between'>
               <div className='font-semibold text-gray-900 dark:text-gray-100 text-sm truncate'>
-                {authInfo?.username || '本机用户'}
+                {guest ? '访客模式' : authInfo?.username || '本机用户'}
               </div>
               <div className='text-[10px] text-[var(--muted-foreground)]'>
-                数据存储：
-                {storageType === 'localstorage' ? '本地' : storageType}
+                {guest
+                  ? '仅此浏览器'
+                  : '数据存储：' +
+                    (STORAGE_TYPE === 'localstorage' ? '本地' : STORAGE_TYPE)}
               </div>
             </div>
           </div>
@@ -373,7 +362,9 @@ export const UserMenu: React.FC = () => {
             className='w-full px-3 py-2 text-left flex items-center gap-2.5 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors text-sm'
           >
             <LogOut className='w-4 h-4' />
-            <span className='font-medium'>登出</span>
+            <span className='font-medium'>
+              {guest ? '退出访客模式' : '登出'}
+            </span>
           </button>
 
           {/* 分割线 */}

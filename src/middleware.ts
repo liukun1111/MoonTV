@@ -2,6 +2,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+import { allowGuest, guestCanRead } from '@/lib/guest';
 import { validSession } from '@/lib/session';
 
 export async function middleware(request: NextRequest) {
@@ -24,7 +25,8 @@ export async function middleware(request: NextRequest) {
     await validSession(
       request,
       process.env.PASSWORD,
-      storageType === 'localstorage'
+      storageType === 'localstorage',
+      allowGuest(true) && guestCanRead(pathname, request.method)
     )
   ) {
     return NextResponse.next();
