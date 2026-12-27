@@ -149,7 +149,7 @@ export default forwardRef<GuestLaunchHandle>(function GuestLaunch(_, ref) {
       }}
       onClick={skip}
     >
-      <audio ref={sound} src='/guest-launch.mp3' preload='auto' />
+      <audio ref={sound} src='/guest-launch-opgo.mp3' preload='auto' />
       <LaunchTitle />
       <div className={styles.notice}>
         <p>拒绝剧透，警惕熬夜。说好只看一集，就只看一集。</p>
