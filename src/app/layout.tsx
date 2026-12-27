@@ -97,7 +97,18 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `window.RUNTIME_CONFIG = ${JSON.stringify(
               runtimeConfig
-            ).replace(/</g, '\\u003c')};`,
+            ).replace(/</g, '\\u003c')};
+            try {
+              const key = 'moontv:guest:arrival';
+              const started = sessionStorage.getItem(key);
+              if (started) {
+                sessionStorage.removeItem(key);
+                if (Date.now() - Number(started) < 10000) {
+                  document.documentElement.dataset.guestArrival = '';
+                }
+              }
+            } catch {}
+            `,
           }}
         />
       </head>

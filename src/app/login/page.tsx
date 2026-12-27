@@ -4,12 +4,13 @@
 
 import { ArrowRight, Eye, EyeOff, MonitorSmartphone } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 
 import { canVisitAsGuest } from '@/lib/guest';
 import { CURRENT_VERSION, PROJECT_URL } from '@/lib/version';
 
 import Brand from '@/components/Brand';
+import GuestLaunch, { GuestLaunchHandle } from '@/components/GuestLaunch';
 import ParticleLoader from '@/components/ParticleLoader';
 import { useSite } from '@/components/SiteProvider';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -24,6 +25,7 @@ const inputClass = 'glass-field mt-2';
 
 function LoginPageClient() {
   const search = useSearchParams();
+  const launch = useRef<GuestLaunchHandle>(null);
   const { siteName } = useSite();
   const [settings, setSettings] = useState<Settings>();
   const [register, setRegister] = useState(false);
@@ -115,6 +117,14 @@ function LoginPageClient() {
     const guest = body.mode === 'guest';
     setBusy(true);
     setError('');
+    // 动画与登录并行。网络失败时立即回到表单，跳过动画仍需等登录成功。
+    const intro = guest
+      ? launch.current?.play().catch(() => launch.current?.dismiss())
+      : undefined;
+    const controller = new AbortController();
+    const timer = guest
+      ? window.setTimeout(() => controller.abort(), 12000)
+      : undefined;
     try {
       const res = await fetch(
         register && !guest ? '/api/register' : '/api/login',
@@ -122,16 +132,26 @@ function LoginPageClient() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
+          signal: controller.signal,
         }
       );
       if (!res.ok) {
+        launch.current?.dismiss();
         setError((await res.json()).error || '请求失败，请重试');
         return;
       }
+      const completed = await intro;
       const target = new URL(
         search.get('redirect') || '/',
         window.location.origin
       );
+      if (completed) {
+        try {
+          sessionStorage.setItem('moontv:guest:arrival', String(Date.now()));
+        } catch {
+          // 禁用会话存储时仍正常进入。
+        }
+      }
       window.location.replace(
         target.origin === window.location.origin &&
           target.protocol === window.location.protocol &&
@@ -140,8 +160,12 @@ function LoginPageClient() {
           : '/'
       );
     } catch {
-      setError('连接失败，请稍后重试');
+      launch.current?.dismiss();
+      setError(
+        controller.signal.aborted ? '连接超时，请重试' : '连接失败，请稍后重试'
+      );
     } finally {
+      window.clearTimeout(timer);
       setBusy(false);
     }
   }
@@ -292,6 +316,7 @@ function LoginPageClient() {
           </form>
           {!register && settings?.AllowGuest && (
             <div className='guest-entry'>
+              <GuestLaunch ref={launch} />
               <button
                 type='button'
                 className='glass-button w-full'

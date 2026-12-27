@@ -21,6 +21,7 @@ import {
   subscribeToDataUpdates,
 } from '@/lib/db.client';
 import { curated } from '@/lib/screening';
+import { readSwitch } from '@/lib/storage.client';
 import { SearchResult } from '@/lib/types';
 import { isAdult, scopeParam } from '@/lib/yellow';
 
@@ -49,20 +50,9 @@ function SearchPageClient() {
   const [showResults, setShowResults] = useState(Boolean(query));
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
 
-  // 获取默认聚合设置：只读取用户本地设置，默认为 true
-  const getDefaultAggregate = () => {
-    if (typeof window !== 'undefined') {
-      const userSetting = localStorage.getItem('defaultAggregateSearch');
-      if (userSetting !== null) {
-        return userSetting !== 'false';
-      }
-    }
-    return true; // 默认启用聚合
-  };
-
-  const [viewMode, setViewMode] = useState<'agg' | 'all'>(() => {
-    return getDefaultAggregate() ? 'agg' : 'all';
-  });
+  const [viewMode, setViewMode] = useState<'agg' | 'all'>(() =>
+    readSwitch('defaultAggregateSearch') ? 'agg' : 'all'
+  );
 
   // 聚合后的结果（按标题和年份分组）
   const aggregatedResults = useMemo(() => {

@@ -1,0 +1,103 @@
+/* 白屏与淡入时序参考 https://jjaw.cn/2023/11/28/ysstart/ */
+.screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  border: none;
+  color-scheme: light;
+  color: #141414;
+  background: white;
+}
+.screen[open] {
+  display: grid;
+  place-items: center;
+}
+.screen::backdrop {
+  background: white;
+}
+.title {
+  width: clamp(155px, 40vmin, 480px);
+  max-width: 75vw;
+  max-height: 54vh;
+  animation: reveal 7s linear both;
+}
+.notice {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 1.25rem);
+  width: 94%;
+  text-align: center;
+  text-wrap: balance;
+  font-size: clamp(12px, 2.9vw, 16px);
+  font-weight: 600;
+  line-height: 1.65;
+  animation: reveal-notice 7s linear both;
+}
+.notice p + p {
+  font-weight: 500;
+  color: #565656;
+}
+.skip {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  right: calc(env(safe-area-inset-right) + 12px);
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 4px;
+  padding-inline: 14px;
+  color: #686868;
+  font-size: 14px;
+  border-radius: 2rem;
+}
+.skip:hover,
+.skip:focus-visible {
+  background: #f0ecff;
+  color: #4524ab;
+}
+.waiting,
+.screen[data-done] :is(.title, .notice, .skip) {
+  display: none;
+}
+.screen[data-done] .waiting {
+  display: block;
+  color: #625c78;
+  animation: waiting 250ms 350ms both;
+}
+@keyframes reveal {
+  0%,
+  90%,
+  100% {
+    opacity: 0;
+  }
+  45%,
+  70% {
+    opacity: 1;
+  }
+}
+@keyframes reveal-notice {
+  0%,
+  10%,
+  90%,
+  100% {
+    opacity: 0;
+  }
+  45%,
+  70% {
+    opacity: 1;
+  }
+}
+@keyframes waiting {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

@@ -1,4 +1,5 @@
 import { getAuthInfoFromBrowserCookie } from './auth';
+import { isGuest, localKey } from './storage.client';
 
 export type ProxyKind = 'douban' | 'image';
 export type ProxyMode = 'direct' | 'builtin' | 'custom';
@@ -27,18 +28,19 @@ export function readProxy(kind: ProxyKind) {
       RUNTIME_CONFIG?: { IMAGE_PROXY?: string; DOUBAN_PROXY?: string };
     }
   ).RUNTIME_CONFIG;
-  const saved = localStorage.getItem(kind + 'ProxyUrl');
-  const prefix = (saved ?? runtime?.[config] ?? '').trim();
+  const saved = localStorage.getItem(localKey(kind + 'ProxyUrl'));
+  // 访客使用独立的偏好设置，不继承账号或站点的自定义代理地址。
+  const prefix = (saved ?? (isGuest ? '' : runtime?.[config]) ?? '').trim();
   const wasBuiltin =
     kind === 'image' &&
     (prefix === imageEndpoint ||
       prefix === window.location.origin + imageEndpoint);
   const customUrl = wasBuiltin ? '' : prefix;
-  const mode = localStorage.getItem(kind + 'ProxyMode');
+  const mode = localStorage.getItem(localKey(kind + 'ProxyMode'));
 
   // 兼容旧版开关和管理员设置。豆瓣关闭自定义代理时一直使用本站 API。
-  const enabled = localStorage.getItem(enable);
-  const fallback = kind === 'douban' ? 'builtin' : 'direct';
+  const enabled = localStorage.getItem(localKey(enable));
+  const fallback = isGuest || kind === 'douban' ? 'builtin' : 'direct';
   let selected: ProxyMode;
   if (mode === 'builtin' || (kind === 'image' && mode === 'direct')) {
     selected = mode;
@@ -63,17 +65,17 @@ export function getProxyUrl(kind: ProxyKind): string | null {
 export function setProxy(kind: ProxyKind, mode: ProxyMode, url = '') {
   if (mode === 'custom') {
     if (!validProxyPrefix(url.trim())) return;
-    localStorage.setItem(kind + 'ProxyUrl', url.trim());
+    localStorage.setItem(localKey(kind + 'ProxyUrl'), url.trim());
   }
-  localStorage.setItem(kind + 'ProxyMode', mode);
+  localStorage.setItem(localKey(kind + 'ProxyMode'), mode);
   window.dispatchEvent(new Event('proxychange'));
 }
 
 export function resetProxies() {
   for (const kind of ['douban', 'image'] as const) {
-    localStorage.removeItem(keys[kind].enable);
-    localStorage.removeItem(kind + 'ProxyUrl');
-    localStorage.removeItem(kind + 'ProxyMode');
+    localStorage.removeItem(localKey(keys[kind].enable));
+    localStorage.removeItem(localKey(kind + 'ProxyUrl'));
+    localStorage.removeItem(localKey(kind + 'ProxyMode'));
   }
   window.dispatchEvent(new Event('proxychange'));
 }

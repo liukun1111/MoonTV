@@ -4,6 +4,7 @@ import { ArrowDownUp, Check, Search } from 'lucide-react';
 import Link from 'next/link';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
+import { readSwitch } from '@/lib/storage.client';
 import { SearchResult } from '@/lib/types';
 import { getVideoResolutionFromM3u8 } from '@/lib/utils';
 
@@ -128,10 +129,8 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
   const [page, setPage] = useState(selectedPage);
   const ranges = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
-  const [optimizationEnabled] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      localStorage.getItem('enableOptimization') !== 'false'
+  const [optimizationEnabled] = useState(() =>
+    readSwitch('enableOptimization')
   );
 
   useEffect(() => {

@@ -126,3 +126,50 @@ test('仅密码的站点必须主动开启访客，关闭注册的站点默认�
     process.env = original;
   }
 });
+
+test('访客的四个默认设置、切换和重置都与普通用户分开', () => {
+  const custom = 'https://proxy.example.org/?url=';
+  window.RUNTIME_CONFIG.IMAGE_PROXY = custom;
+  window.RUNTIME_CONFIG.DOUBAN_PROXY = custom;
+  localStorage.setItem('enableOptimization', 'false');
+  localStorage.setItem('defaultAggregateSearch', 'false');
+  localStorage.setItem('imageProxyMode', 'direct');
+  localStorage.setItem('doubanProxyMode', 'custom');
+  localStorage.setItem('doubanProxyUrl', custom);
+
+  jest.isolateModules(() => {
+    const { readSwitch, saveSwitch } = require('@/lib/storage.client');
+    const {
+      getProxyUrl,
+      readProxy,
+      setProxy,
+      resetProxies,
+    } = require('@/lib/proxy');
+    expect(readSwitch('enableOptimization')).toBe(true);
+    expect(readSwitch('defaultAggregateSearch')).toBe(true);
+    expect(readProxy('douban')).toEqual({ mode: 'builtin', customUrl: '' });
+    expect(readProxy('image')).toEqual({ mode: 'builtin', customUrl: '' });
+    expect(getProxyUrl('image')).toBe('/api/image-proxy?url=');
+    expect(getProxyUrl('douban')).toBeNull();
+    saveSwitch('enableOptimization', false);
+    setProxy('image', 'direct');
+    setProxy('douban', 'custom', 'https://guest.example.org/?url=');
+    expect(localStorage.getItem('doubanProxyUrl')).toBe(custom);
+    expect(readSwitch('enableOptimization')).toBe(false);
+    expect(readProxy('image').mode).toBe('direct');
+    expect(readProxy('douban').mode).toBe('custom');
+    resetProxies();
+    saveSwitch('enableOptimization', true);
+    expect(readProxy('image').mode).toBe('builtin');
+    expect(readProxy('douban').mode).toBe('builtin');
+  });
+
+  profile({ username: 'alice', role: 'user' });
+  jest.isolateModules(() => {
+    const { readSwitch } = require('@/lib/storage.client');
+    const { readProxy } = require('@/lib/proxy');
+    expect(readSwitch('enableOptimization')).toBe(false);
+    expect(readProxy('image').mode).toBe('direct');
+    expect(readProxy('douban')).toEqual({ mode: 'custom', customUrl: custom });
+  });
+});

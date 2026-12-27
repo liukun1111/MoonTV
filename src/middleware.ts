@@ -58,6 +58,7 @@ function shouldSkipAuth(pathname: string): boolean {
   if (
     pathname === '/sw.js' ||
     pathname === '/offline.html' ||
+    pathname === '/guest-launch.mp3' ||
     /^\/workbox-[a-f0-9]+\.js$/.test(pathname)
   )
     return true;

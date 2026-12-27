@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 import { getAuthInfoFromBrowserCookie, Profile } from '@/lib/auth';
 import { clearUserCache } from '@/lib/db.client';
 import { resetProxies } from '@/lib/proxy';
-import { STORAGE_TYPE } from '@/lib/storage.client';
+import { readSwitch, saveSwitch, STORAGE_TYPE } from '@/lib/storage.client';
 import {
   checkForUpdates,
   CURRENT_VERSION,
@@ -51,22 +51,9 @@ export const UserMenu: React.FC = () => {
     setAuthInfo(getAuthInfoFromBrowserCookie());
   }, []);
 
-  // 从 localStorage 读取设置
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedAggregateSearch = localStorage.getItem(
-        'defaultAggregateSearch'
-      );
-      if (savedAggregateSearch !== null) {
-        setDefaultAggregateSearch(savedAggregateSearch !== 'false');
-      }
-
-      const savedEnableOptimization =
-        localStorage.getItem('enableOptimization');
-      if (savedEnableOptimization !== null) {
-        setEnableOptimization(savedEnableOptimization !== 'false');
-      }
-    }
+    setDefaultAggregateSearch(readSwitch('defaultAggregateSearch'));
+    setEnableOptimization(readSwitch('enableOptimization'));
   }, []);
 
   // 版本检查
@@ -226,16 +213,12 @@ export const UserMenu: React.FC = () => {
   // 设置相关的处理函数
   const handleAggregateToggle = (value: boolean) => {
     setDefaultAggregateSearch(value);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('defaultAggregateSearch', JSON.stringify(value));
-    }
+    saveSwitch('defaultAggregateSearch', value);
   };
 
   const handleOptimizationToggle = (value: boolean) => {
     setEnableOptimization(value);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('enableOptimization', JSON.stringify(value));
-    }
+    saveSwitch('enableOptimization', value);
   };
 
   const handleResetSettings = () => {

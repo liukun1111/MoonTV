@@ -1115,7 +1115,7 @@
   min-height: 2.85rem;
   border-radius: 0.9rem;
 }
-.guest-entry p {
+.guest-entry > p {
   margin: 0.6rem auto 0;
   font-size: 0.78rem;
   line-height: 1.6;
@@ -1452,5 +1452,24 @@
   }
   .feature-reel {
     bottom: 3%;
+  }
+}
+
+/* 只在访客过场自然结束后的首次导航淡入目标页。 */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-guest-arrival]::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background: white;
+    pointer-events: none;
+    animation: guest-arrival 700ms linear forwards;
+  }
+}
+@keyframes guest-arrival {
+  to {
+    opacity: 0;
+    visibility: hidden;
   }
 }
