@@ -5,6 +5,9 @@ import { isGuestPoster } from '@/lib/proxy';
 
 export const runtime = 'edge';
 
+const redirectStatuses = new Set([301, 302, 303, 307, 308]);
+const maxGuestRedirects = 2;
+
 // OrionTV 兼容接口
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -15,21 +18,33 @@ export async function GET(request: NextRequest) {
   }
 
   const guest = getAuthInfoFromCookie(request)?.role === 'guest';
-  if (guest && !isGuestPoster(imageUrl))
-    return NextResponse.json(
-      { error: '访客仅可代理豆瓣封面' },
-      { status: 403 }
-    );
-
   try {
-    const imageResponse = await fetch(imageUrl, {
-      redirect: guest ? 'error' : 'follow',
-      headers: {
-        Referer: 'https://movie.douban.com/',
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
-      },
-    });
+    let url = imageUrl;
+    let imageResponse: Response;
+    // Workers 不支持 redirect: 'error'。访客每次请求前都要验证目标图床。
+    for (let redirects = 0; ; redirects++) {
+      if (guest && !isGuestPoster(url))
+        return NextResponse.json(
+          { error: '访客仅可代理豆瓣封面' },
+          { status: 403 }
+        );
+
+      imageResponse = await fetch(url, {
+        redirect: guest ? 'manual' : 'follow',
+        headers: {
+          Referer: 'https://movie.douban.com/',
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
+        },
+      });
+      if (!guest || !redirectStatuses.has(imageResponse.status)) break;
+
+      const location = imageResponse.headers.get('location');
+      await imageResponse.body?.cancel();
+      if (!location || redirects >= maxGuestRedirects)
+        return NextResponse.json({ error: '无效的封面跳转' }, { status: 502 });
+      url = new URL(location, url).href;
+    }
 
     if (!imageResponse.ok) {
       return NextResponse.json(

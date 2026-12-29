@@ -35,6 +35,7 @@ interface VideoCardProps {
   title?: string;
   query?: string;
   poster?: string;
+  alternatePoster?: string;
   episodes?: number;
   source_name?: string;
   progress?: number;
@@ -54,6 +55,7 @@ export default function VideoCard({
   title = '',
   query = '',
   poster = '',
+  alternatePoster,
   episodes,
   source,
   source_name,
@@ -262,6 +264,7 @@ export default function VideoCard({
           <Poster
             priority={priority}
             src={actualPoster}
+            alternateSrc={alternatePoster}
             title={actualTitle}
             year={actualYear}
           />

@@ -1,6 +1,7 @@
 /* eslint-env jest */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
+import { toDoubanItem } from '@/lib/douban';
 import { getDoubanCategories, getDoubanList } from '@/lib/douban.client';
 import {
   getProxyUrl,
@@ -10,6 +11,7 @@ import {
   setProxy,
 } from '@/lib/proxy';
 
+import Poster from '@/components/Poster';
 import ProxyChoice from '@/components/ProxyChoice';
 import { SiteProvider, useProxyUrl } from '@/components/SiteProvider';
 
@@ -143,4 +145,44 @@ test('自定义线路读取片单的 subjects 格式，带特殊字符的分类�
       rate: '8.2',
     },
   ]);
+});
+
+test('同一张豆瓣封面只加载一次，仅有大图时直接使用大图', () => {
+  const large = 'https://img3.doubanio.com/large.webp';
+  const item = { id: '1', title: '测试' };
+  for (const pic of [{ large }, { normal: large, large }]) {
+    const mapped = toDoubanItem({ ...item, pic });
+    expect(mapped.poster).toBe(large);
+    expect(mapped.alternatePoster).toBeUndefined();
+  }
+  expect(toDoubanItem(item).poster).toBe('');
+});
+
+test('普通封面失败后沿用所选代理加载大图，两张都失败才使用插画，切换线路后重试', () => {
+  const normal = 'https://img1.doubanio.com/normal.webp';
+  const large = 'https://img9.doubanio.com/large.webp';
+  const item = toDoubanItem({ id: '1', title: '测试', pic: { normal, large } });
+  setProxy('image', 'builtin');
+  const { container } = render(
+    <SiteProvider siteName='MoonTV'>
+      <Poster
+        title={item.title}
+        src={item.poster}
+        alternateSrc={item.alternatePoster}
+      />
+    </SiteProvider>
+  );
+  const image = () => screen.getByRole('img', { name: item.title });
+  const expected = (url) =>
+    window.location.origin + builtin + encodeURIComponent(url);
+  expect(image().src).toBe(expected(normal));
+  fireEvent.error(image());
+  expect(image().src).toBe(expected(large));
+  fireEvent.error(image());
+  expect(screen.queryByRole('img')).toBeNull();
+  expect(container.querySelector('svg')).toBeInTheDocument();
+  act(() => setProxy('image', 'custom', custom));
+  expect(image().src).toBe(custom + encodeURIComponent(normal));
+  act(() => setProxy('image', 'builtin'));
+  expect(image().src).toBe(expected(normal));
 });

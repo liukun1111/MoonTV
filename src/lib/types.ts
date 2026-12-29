@@ -105,6 +105,7 @@ export interface DoubanItem {
   id: string;
   title: string;
   poster: string;
+  alternatePoster?: string;
   rate: string;
   year: string;
 }

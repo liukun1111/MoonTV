@@ -105,7 +105,12 @@ export default function FilmDraw({
               className='draw-ticket flex items-center gap-4 bg-[var(--film)] p-4'
             >
               <div className='relative aspect-[2/3] w-[37%] shrink-0 overflow-hidden rounded-lg shadow-md'>
-                <Poster src={pick.poster} title={pick.title} year={pick.year} />
+                <Poster
+                  src={pick.poster}
+                  alternateSrc={pick.alternatePoster}
+                  title={pick.title}
+                  year={pick.year}
+                />
               </div>
               <div className='min-w-0'>
                 <p className='text-xs font-semibold text-[var(--primary)]'>

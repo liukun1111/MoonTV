@@ -79,6 +79,7 @@ export default function DiscoverRow({
           from='douban'
           title={item.title}
           poster={item.poster}
+          alternatePoster={item.alternatePoster}
           douban_id={item.id}
           rate={item.rate}
           year={item.year}

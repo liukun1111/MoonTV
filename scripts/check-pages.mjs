@@ -16,6 +16,11 @@ const files = readdirSync(root, { recursive: true }).filter(
   (f) => f.endsWith('.js') && f !== 'index.js'
 );
 const mailbox = new Map();
+const poster = readFileSync('public/art/road.webp');
+const posterHost = 'https://img1.doubanio.com';
+const posterUrl =
+  'https://img3.doubanio.com/view/photo/m_ratio_poster/public/p1.webp';
+const imageRequests = [];
 const account = 'a'.repeat(32);
 const options = {
   modulesRoot: root,
@@ -38,6 +43,27 @@ const options = {
     CF_EMAIL_TOKEN: randomUUID(),
   },
   outboundService: async (req) => {
+    if (new URL(req.url).hostname !== 'api.cloudflare.com') {
+      imageRequests.push(req.url);
+      switch (req.url) {
+        case posterUrl:
+          return new Response(poster, {
+            headers: { 'Content-Type': 'image/webp' },
+          });
+        case posterHost + '/moved':
+          return Response.redirect(posterUrl, 302);
+        case posterHost + '/external':
+          return Response.redirect('https://example.org/cover.jpg', 302);
+        case posterHost + '/loop':
+          return Response.redirect(posterHost + '/loop', 307);
+        case posterHost + '/html':
+          return new Response('not an image', {
+            headers: { 'Content-Type': 'text/html' },
+          });
+        default:
+          throw new Error('Unexpected image fetch: ' + req.url);
+      }
+    }
     assert.equal(
       req.url,
       'https://api.cloudflare.com/client/v4/accounts/' +
@@ -134,6 +160,25 @@ try {
     (await readAsGuest('image-proxy?url=https://example.org/cover.jpg')).status,
     403
   );
+  // 使用真正的 workerd fetch，避免 Node 支持的 redirect 选项在 Pages 报错。
+  const readPoster = (url) =>
+    readAsGuest('image-proxy?url=' + encodeURIComponent(url));
+  for (const url of [posterUrl, posterHost + '/moved']) {
+    const result = await readPoster(url);
+    assert.equal(result.status, 200, url);
+    assert.equal(result.headers.get('content-type'), 'image/webp');
+    assert.deepEqual(Buffer.from(await result.arrayBuffer()), poster);
+  }
+  assert.equal((await readPoster(posterHost + '/external')).status, 403);
+  assert.deepEqual(imageRequests, [
+    posterUrl,
+    posterHost + '/moved',
+    posterUrl,
+    posterHost + '/external',
+  ]);
+  assert.equal((await readPoster(posterHost + '/loop')).status, 502);
+  assert.equal((await readPoster(posterHost + '/html')).status, 415);
+  console.log('PASS guest image proxy, safe redirects and content type checks');
   assert.equal(
     (await db.prepare('SELECT count(*) AS n FROM users').first()).n,
     0

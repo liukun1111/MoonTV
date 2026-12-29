@@ -233,23 +233,36 @@ function IllustratedPoster({
   );
 }
 
-export default function Poster({
-  src,
-  title,
-  year,
-  showTitle,
-  priority = false,
-}: {
-  src?: string;
+type PosterProps = {
   title: string;
   year?: string;
   showTitle?: boolean;
   priority?: boolean;
-}) {
-  const [failed, setFailed] = useState('');
+};
+
+export default function Poster({
+  src,
+  alternateSrc,
+  ...props
+}: PosterProps & { src?: string; alternateSrc?: string }) {
   const prefix = useProxyUrl('image');
-  const url = src && processImageUrl(src, prefix);
-  if (!url || failed === url) {
+  const urls = [src, alternateSrc]
+    .map((url) => url && processImageUrl(url, prefix))
+    .filter((url, i, all): url is string => !!url && all.indexOf(url) === i);
+  // 切换线路或更换影片时重置失败状态，旧请求不会覆盖新图。
+  return <PosterContent key={JSON.stringify(urls)} urls={urls} {...props} />;
+}
+
+function PosterContent({
+  urls,
+  title,
+  year,
+  showTitle,
+  priority = false,
+}: PosterProps & { urls: string[] }) {
+  const [index, setIndex] = useState(0);
+  const url = urls[index];
+  if (!url) {
     const local = localPoster(title);
     if (local)
       return (
@@ -265,17 +278,18 @@ export default function Poster({
       <IllustratedPoster title={title} year={year} showTitle={showTitle} />
     );
   }
+  // 本站代理需要浏览器携带会话 Cookie，避免再经 Next.js 图片优化服务转发。
   return (
     <Image
       priority={priority}
       key={url}
+      unoptimized
       src={url}
       alt={title}
       fill
       className='object-cover'
       referrerPolicy='no-referrer'
-      onLoad={() => setFailed('')}
-      onError={() => setFailed(url)}
+      onError={() => setIndex(index + 1)}
     />
   );
 }

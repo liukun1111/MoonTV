@@ -14,6 +14,7 @@ export type PickItem = {
   year: string;
   category: Category;
   poster?: string;
+  alternatePoster?: string;
   rate?: string;
   mood?: Mood;
   description?: string;

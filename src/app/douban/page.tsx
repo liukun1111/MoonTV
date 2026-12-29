@@ -134,6 +134,7 @@ function Results({
             key={(item.id || item.title) + '-' + index}
             title={item.title}
             poster={item.poster}
+            alternatePoster={item.alternatePoster}
             year={item.year}
             douban_id={item.id}
             rate={item.rate}
